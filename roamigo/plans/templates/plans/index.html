@@ -1,0 +1,25 @@
+{% extends 'base.html' %}
+{% from 'plans/fields.html' import date_span %}
+{% block title %}My plans{% endblock %}
+{% block content %}
+<div class="narrow" data-refresh>
+  <header class="page-head">
+    <h1>My plans</h1>
+    <a class="button" href="/plans/new">New plan</a>
+  </header>
+  {% if plans %}
+    <ul class="plan-list">
+      {% for plan in plans %}
+        <li>
+          <a class="row" href="/plans/{{ plan.id }}">
+            <span>{{ plan.title }}</span>
+            {% if plan.start_date %}<span class="muted">{{ date_span(plan) }}</span>{% endif %}
+          </a>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p class="muted">Start with a title. You can add dates and places as you go.</p>
+  {% endif %}
+</div>
+{% endblock %}

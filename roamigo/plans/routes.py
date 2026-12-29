@@ -1,0 +1,229 @@
+from uuid import uuid4
+from zoneinfo import available_timezones
+
+from fastapi import APIRouter, HTTPException, Request, Response
+from fastapi.responses import RedirectResponse
+from pydantic import ValidationError
+from sqlalchemy import select
+
+from roamigo.accounts.auth import Owner
+from roamigo.db import DB
+from roamigo.ui import render
+
+from .forms import FormData, ItemInput, PlanInput, field_errors
+from .models import Item, Plan
+from .service import (
+    CalendarError,
+    add_item,
+    affected_items,
+    find_item,
+    owned_plan,
+    reserve_creation,
+    save_item,
+)
+from .views import render_plan
+
+router = APIRouter(prefix="/plans")
+ZONES = sorted(available_timezones())
+
+
+@router.get("")
+def my_plans(request: Request, db: DB, owner: Owner) -> Response:
+    plans = db.scalars(
+        select(Plan)
+        .where(Plan.owner_id == owner.id)
+        .order_by(Plan.updated_at.desc(), Plan.id.desc())
+    ).all()
+    return render(request, "plans/index.html", plans=plans)
+
+
+@router.get("/new")
+@router.post("/new")
+def new_plan(request: Request, db: DB, owner: Owner, values: FormData) -> Response:
+    return plan_form(request, db, owner.id, values)
+
+
+@router.get("/{plan_id}")
+def detail(request: Request, db: DB, owner: Owner, plan_id: int) -> Response:
+    return render_plan(request, db, owned_plan(db, owner.id, plan_id))
+
+
+@router.get("/{plan_id}/edit")
+@router.post("/{plan_id}/edit")
+def edit_plan(request: Request, db: DB, owner: Owner, plan_id: int, values: FormData) -> Response:
+    plan = owned_plan(db, owner.id, plan_id, lock=request.method == "POST")
+    return plan_form(request, db, owner.id, values, plan)
+
+
+def plan_form(
+    request: Request, db: DB, owner_id: int, values: FormData, plan: Plan | None = None
+) -> Response:
+    def editor(
+        errors: dict[str, str] | None = None,
+        *,
+        conflict: bool = False,
+        stranded: list[Item] | None = None,
+        date_range: str = "",
+    ) -> Response:
+        return render(
+            request,
+            "plans/edit_plan.html",
+            status_code=409 if conflict else 422 if errors else 200,
+            submission_id=values.get("submission_id") or uuid4(),
+            plan=plan,
+            values=values if request.method == "POST" else plan or {},
+            errors=errors or {},
+            conflict=conflict,
+            stranded=stranded,
+            date_range=date_range,
+            zones=ZONES,
+        )
+
+    if request.method == "GET":
+        return editor()
+    if plan is not None and values.get("revision") != str(plan.revision):
+        return editor(conflict=True)
+    try:
+        draft = PlanInput.model_validate(values)
+    except ValidationError as exc:
+        return editor(field_errors(exc))
+    if date_error := draft.date_error():
+        return editor({"end_date": date_error})
+    draft.end_date = draft.end_date or draft.start_date
+
+    if plan is None:
+        receipt, replay = reserve_creation(db, owner_id, values.get("submission_id", ""), draft)
+        if replay:
+            return RedirectResponse(f"/plans/{receipt.plan_id}", 303)
+        plan = Plan(owner_id=owner_id, **draft.model_dump())
+        db.add(plan)
+        db.flush()
+        receipt.plan_id = plan.id
+    else:
+        try:
+            stranded = affected_items(db, plan, draft)
+        except CalendarError as exc:
+            return editor({"zone": str(exc)})
+        date_range = f"{draft.start_date}/{draft.end_date}"
+        if stranded and values.get("unschedule") != date_range:
+            return editor(stranded=stranded, date_range=date_range)
+        for item in stranded:
+            item.day = None
+            item.start_time = None
+        for field, value in draft.model_dump().items():
+            setattr(plan, field, value)
+        plan.touch()
+    destination = f"/plans/{plan.id}"
+    db.commit()
+    return RedirectResponse(destination, 303)
+
+
+@router.get("/{plan_id}/items/new")
+@router.post("/{plan_id}/items/new")
+def new_item(request: Request, db: DB, owner: Owner, plan_id: int, values: FormData) -> Response:
+    plan = owned_plan(db, owner.id, plan_id, lock=request.method == "POST")
+    return item_form(request, db, plan, values)
+
+
+@router.get("/{plan_id}/items/{item_id}/edit")
+@router.post("/{plan_id}/items/{item_id}/edit")
+def edit_item(
+    request: Request, db: DB, owner: Owner, plan_id: int, item_id: int, values: FormData
+) -> Response:
+    plan = owned_plan(db, owner.id, plan_id, lock=request.method == "POST")
+    item = find_item(db, plan, item_id)
+    if item is None:
+        if request.method == "GET":
+            raise HTTPException(404, "Item unavailable.")
+        return render(request, "plans/missing_item.html", status_code=404, plan=plan, values=values)
+    return item_form(request, db, plan, values, item)
+
+
+def item_form(
+    request: Request, db: DB, plan: Plan, values: FormData, item: Item | None = None
+) -> Response:
+    stale = request.method == "POST" and values.get("revision") != str(plan.revision)
+
+    def editor(errors: dict[str, str] | None = None) -> Response:
+        return render(
+            request,
+            "plans/edit_item.html",
+            status_code=409 if stale else 422 if errors else 200,
+            submission_id=values.get("submission_id") or uuid4(),
+            plan=plan,
+            item=item,
+            conflict=stale,
+            errors=errors or {},
+            values=values
+            if request.method == "POST"
+            else item or {"day": request.query_params.get("day")},
+        )
+
+    if request.method == "GET":
+        return editor()
+    try:
+        draft = ItemInput.model_validate(values)
+    except ValidationError as exc:
+        return editor(field_errors(exc))
+
+    if item is None:
+        _, replay = reserve_creation(
+            db, plan.owner_id, values.get("submission_id", ""), draft, plan
+        )
+        if replay:
+            return RedirectResponse(f"/plans/{plan.id}?day={draft.day or 'all'}", 303)
+    if stale:
+        return editor()
+    try:
+        if item is None:
+            add_item(db, plan, draft)
+        else:
+            save_item(plan, item, draft)
+    except CalendarError as exc:
+        return editor({exc.field: str(exc)})
+    destination = f"/plans/{plan.id}?day={draft.day or 'all'}"
+    db.commit()
+    return RedirectResponse(destination, 303)
+
+
+@router.get("/{plan_id}/delete")
+@router.post("/{plan_id}/delete")
+def delete_plan(request: Request, db: DB, owner: Owner, plan_id: int, values: FormData) -> Response:
+    plan = owned_plan(db, owner.id, plan_id, lock=request.method == "POST")
+    return confirm_delete(request, db, plan, values)
+
+
+@router.get("/{plan_id}/items/{item_id}/delete")
+@router.post("/{plan_id}/items/{item_id}/delete")
+def delete_item(
+    request: Request, db: DB, owner: Owner, plan_id: int, item_id: int, values: FormData
+) -> Response:
+    plan = owned_plan(db, owner.id, plan_id, lock=request.method == "POST")
+    item = find_item(db, plan, item_id)
+    if item is None:
+        raise HTTPException(404, "Item unavailable.")
+    return confirm_delete(request, db, plan, values, item)
+
+
+def confirm_delete(
+    request: Request, db: DB, plan: Plan, values: FormData, item: Item | None = None
+) -> Response:
+    stale = request.method == "POST" and values.get("revision") != str(plan.revision)
+    if request.method == "GET" or stale:
+        return render(
+            request,
+            "plans/delete.html",
+            status_code=409 if stale else 200,
+            plan=plan,
+            item=item,
+            conflict=stale,
+        )
+    if item:
+        destination = f"/plans/{plan.id}?day={item.day or 'all'}"
+        db.delete(item)
+        plan.touch()
+    else:
+        destination = "/plans"
+        db.delete(plan)
+    db.commit()
+    return RedirectResponse(destination, 303)

@@ -1,0 +1,29 @@
+{% macro field(name, label, value='', type='text', length=None, required=False, hint='', zone_list=False) -%}
+  <div class="field">
+    <label for="{{ name }}">{{ label }}</label>
+    {% if hint %}<span class="muted" id="{{ name }}-hint">{{ hint }}</span>{% endif %}
+    {% set common -%}
+        id="{{ name }}" name="{{ name }}" {% if zone_list %}list="zones"{% if not plan and request.method == 'GET' %} data-zone{% endif %}{% endif %}
+        {% if length %}maxlength="{{ length }}"{% endif %}
+        {% if required %}required{% endif %}
+        {% if errors.get(name) %}aria-invalid="true"{% endif %}
+        {% if hint or errors.get(name) %}
+          aria-describedby="{% if hint %}{{ name }}-hint {% endif %}{% if errors.get(name) %}{{ name }}-error{% endif %}"
+        {% endif %}
+    {%- endset %}
+    {% if type == 'textarea' %}
+      <textarea {{ common }} rows="4">{{ value or '' }}</textarea>
+    {% else %}
+      <input {{ common }} type="{{ type }}" value="{{ value or '' }}">
+    {% endif %}
+    {% if errors.get(name) %}
+      <p class="error" role="alert" id="{{ name }}-error">{{ errors[name] }}</p>
+    {% endif %}
+  </div>
+{%- endmacro %}
+
+{% macro date_span(plan) -%}
+  {% if plan.start_date %}
+    {{ plan.start_date.strftime('%b %-d, %Y') }}{% if plan.start_date != plan.end_date %} – {{ plan.end_date.strftime('%b %-d, %Y') }}{% endif %}
+  {% endif %}
+{%- endmacro %}

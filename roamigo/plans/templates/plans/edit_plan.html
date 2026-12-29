@@ -1,0 +1,58 @@
+{% extends 'base.html' %}
+{% from 'plans/fields.html' import field, date_span with context %}
+{% set heading = 'Edit plan' if plan else 'New plan' %}
+{% block title %}{{ heading }}{% endblock %}
+{% block content %}
+<div class="narrow stack">
+  <h1>{{ heading }}</h1>
+  {% if conflict %}
+    <section class="notice" role="alert">
+      <h2>The plan changed</h2>
+      <p>Check what’s saved before reapplying your draft.</p>
+      <h3>{{ plan.title }}</h3>
+      <p>{{ date_span(plan) or 'No dates' }} {{ plan.zone or '' }}</p>
+      <p class="notes">{{ plan.note or 'No shared note' }}</p>
+    </section>
+  {% endif %}
+  <form method="post" class="stack" data-save
+      data-editor data-source="/plans{% if plan %}/{{ plan.id }}{% endif %}">
+    {{ csrf_input(request) }}
+    {% if plan %}
+      <input type="hidden" name="revision" value="{{ plan.revision }}">
+    {% else %}
+      <input type="hidden" name="submission_id" value="{{ submission_id }}">
+    {% endif %}
+    {{ field('title', 'Title', values.title, length=200, required=True) }}
+    <details {% if plan or errors.get('start_date') or errors.get('end_date') or errors.get('zone') or errors.get('note') %}open{% endif %}>
+      <summary>Dates, time zone and shared note</summary>
+      <div class="stack">
+        <div class="row">
+          {{ field('start_date', 'Start date', values.start_date, 'date') }}
+          {{ field('end_date', 'End date', values.end_date, 'date') }}
+        </div>
+        <p class="muted">For one day, enter just a start date.</p>
+        {{ field('zone', 'Time zone', values.zone, length=100,
+                 hint='Changing zones keeps the same local times.' if plan else 'Optional until you add a time.',
+                 zone_list=True) }}
+        <datalist id="zones">
+          {% for zone in zones %}<option value="{{ zone }}"></option>{% endfor %}
+        </datalist>
+        {{ field('note', 'Shared note', values.note, 'textarea', length=4000) }}
+      </div>
+    </details>
+    {% if stranded %}
+      <section class="notice" role="alert">
+        <h2>These items fall outside the new dates</h2>
+        <ul>{% for item in stranded %}<li>{{ item.name }} · {{ item.day }}{% if item.start_time %} at {{ item.start_time.strftime('%H:%M') }}{% endif %}</li>{% endfor %}</ul>
+        <p>Saving will move them to Unscheduled and clear their times.</p>
+        <input type="hidden" name="unschedule" value="{{ date_range }}">
+      </section>
+    {% endif %}
+    <div class="actions">
+      <button class="button">{{ 'Move items and save' if stranded else 'Reapply changes' if conflict else 'Save changes' if plan else 'Create plan' }}</button>
+      <a href="/plans{% if plan %}/{{ plan.id }}{% endif %}">{{ 'Discard draft' if conflict else 'Cancel' }}</a>
+    </div>
+  </form>
+  {% if plan %}<a href="/plans/{{ plan.id }}/delete">Delete plan</a>{% endif %}
+</div>
+{% endblock %}

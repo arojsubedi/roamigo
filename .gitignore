@@ -5,3 +5,10 @@
 /.agents/skills/project-spec/
 /.agents/skills/verify/
 /.agents/skills/socratic-tutor/
+
+.venv/
+.env
+__pycache__/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/

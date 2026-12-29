@@ -1,0 +1,12 @@
+#!/bin/sh
+# Bootstrap a local checkout. Preserve the database credentials across runs.
+set -eu
+uv sync --locked
+if [ ! -e .env ]; then
+    umask 077
+    sed -e "s/^LOCAL_DB_PASSWORD=$/LOCAL_DB_PASSWORD=$(openssl rand -hex 24)/" \
+        -e "s/^LOCAL_AUTH_SECRET=$/LOCAL_AUTH_SECRET=$(openssl rand -hex 32)/" \
+        -e "s/^SECRET_KEY=$/SECRET_KEY=$(openssl rand -hex 32)/" .env.example > .env
+fi
+docker compose up -d --wait
+uv run --locked alembic upgrade head

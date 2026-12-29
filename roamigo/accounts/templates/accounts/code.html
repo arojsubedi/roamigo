@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Check your email{% endblock %}
+{% block content %}
+<form class="stack narrow" method="post" action="/verify">
+  {{ csrf_input(request) }}
+  <h1>Check your email</h1>
+  <p>Enter the code we sent to <strong>{{ email }}</strong>.</p>
+  <div class="field">
+    <label for="code">One-time code</label>
+    <input name="code" id="code" inputmode="numeric" autocomplete="one-time-code" required
+           {% if error %}aria-describedby="code-error"{% endif %}>
+    {% if error %}<p id="code-error" class="error" role="alert">{{ error }}</p>{% endif %}
+  </div>
+  <div class="actions"><button class="button">Sign in</button><a href="/">Request a new code</a></div>
+</form>
+{% endblock %}

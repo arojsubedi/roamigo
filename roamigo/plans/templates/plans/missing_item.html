@@ -1,0 +1,14 @@
+{% extends 'base.html' %}
+{% block title %}Item unavailable{% endblock %}
+{% block content %}
+<section class="narrow stack" data-deleted-item>
+  <h1>Item unavailable</h1>
+  <p role="alert">This item is no longer in the plan. Your changes were not saved.</p>
+  <h2>Your draft</h2>
+  <p>{{ values.name }}</p>
+  <p>{{ values.day }} {{ values.start_time }}</p>
+  <p>{{ values.place }}</p>
+  <p class="notes">{{ values.details }}</p>
+  <a href="/plans/{{ plan.id }}">Return to the plan</a>
+</section>
+{% endblock %}

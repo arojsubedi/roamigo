@@ -1,0 +1,69 @@
+# Local development only. Mail stays inside Mailpit.
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: roamigo
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${LOCAL_DB_PASSWORD:?Set LOCAL_DB_PASSWORD in .env}
+    ports: ["127.0.0.1:5433:5432"]
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    configs:
+      - source: auth_schema
+        target: /docker-entrypoint-initdb.d/auth.sql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "roamigo"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+  mail:
+    image: axllent/mailpit:v1.27
+    ports: ["127.0.0.1:8025:8025"]
+
+  templates:
+    image: busybox:1.37
+    command: httpd -f -p 8080 -h /mail
+    configs:
+      - source: code
+        target: /mail/code.html
+
+  auth:
+    image: supabase/gotrue:v2.187.0
+    ports: ["127.0.0.1:9999:9999"]
+    depends_on:
+      db:
+        condition: service_healthy
+      mail:
+        condition: service_started
+      templates:
+        condition: service_started
+    environment:
+      NO_PROXY: templates,mail,db,localhost,127.0.0.1
+      GOTRUE_LOG_LEVEL: error
+      GOTRUE_API_HOST: 0.0.0.0
+      GOTRUE_API_PORT: 9999
+      API_EXTERNAL_URL: http://127.0.0.1:9999
+      GOTRUE_SITE_URL: http://127.0.0.1:8000
+      GOTRUE_DB_DRIVER: postgres
+      GOTRUE_DB_DATABASE_URL: postgres://postgres:${LOCAL_DB_PASSWORD}@db:5432/roamigo?sslmode=disable&search_path=auth
+      GOTRUE_JWT_SECRET: ${LOCAL_AUTH_SECRET:?Set LOCAL_AUTH_SECRET in .env}
+      GOTRUE_SMTP_HOST: mail
+      GOTRUE_SMTP_PORT: 1025
+      GOTRUE_SMTP_ADMIN_EMAIL: plans@roamigo.local
+      GOTRUE_SMTP_MAX_FREQUENCY: 1s
+      GOTRUE_MAILER_TEMPLATES_CONFIRMATION: http://templates:8080/code.html
+      GOTRUE_MAILER_TEMPLATES_MAGIC_LINK: http://templates:8080/code.html
+      GOTRUE_MAILER_OTP_EXP: 600
+      GOTRUE_RATE_LIMIT_EMAIL_SENT: 200
+
+volumes:
+  pgdata:
+
+configs:
+  auth_schema:
+    content: CREATE SCHEMA IF NOT EXISTS auth;
+  code:
+    content: |
+      <h1>Sign in to Roamigo</h1>
+      <p>Your one-time code is <strong>{{ .Token }}</strong>. It expires in ten minutes.</p>

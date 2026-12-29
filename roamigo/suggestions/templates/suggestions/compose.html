@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% from 'plans/fields.html' import field with context %}
+{% block title %}Suggest an idea · {{ title }}{% endblock %}
+{% block content %}
+<section class="narrow stack">
+  <p class="eyebrow">{{ title }}</p>
+  <h1>Suggest an idea</h1>
+  {% if closed %}
+    <div class="stack" data-editor data-source="/read/{{ plan_id }}">
+      <p class="notice" role="alert">Suggestions are closed. Your idea wasn’t sent.</p>
+      <p class="notes">{{ values.get('message', '') }}</p>
+      <a href="/read/{{ plan_id }}">Back to plan</a>
+    </div>
+  {% else %}
+  {% if stale %}
+    <p role="alert" class="notice">That day is no longer in the plan. You can send your idea for the whole plan instead.</p>
+  {% elif day %}
+    <p>For {{ day }}</p>
+  {% endif %}
+  <p>Only the organizer can read your suggestion. They can use it to update the plan.</p>
+  <form method="post" action="/read/{{ plan_id }}/suggest" class="stack" data-save data-editor data-source="/read/{{ plan_id }}">
+    {{ csrf_input(request) }}
+    <input type="hidden" name="day" value="{{ day or '' }}">
+    <input type="hidden" name="submission_id" value="{{ values.submission_id }}">
+    <input type="hidden" name="generation" value="{{ generation }}">
+    {{ field('message', 'Your idea', values.get('message'), 'textarea', length=200, required=True) }}
+    {{ field('sender', 'Your name (optional)', values.get('sender'), length=80) }}
+    <div class="actions">
+      <button class="button">{{ 'Send for the whole plan' if stale else 'Send suggestion' }}</button>
+      <a href="/read/{{ plan_id }}">Cancel</a>
+    </div>
+  </form>
+  {% endif %}
+</section>
+{% endblock %}

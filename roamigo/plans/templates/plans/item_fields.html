@@ -1,0 +1,15 @@
+{% from 'plans/fields.html' import field with context %}
+{{ field('name', 'Name', values.name, length=200, required=True) }}
+{{ field('place', 'Place or meeting point', values.place, length=300) }}
+{% if plan.start_date or values.day or values.start_time or errors.get('day') or errors.get('start_time') %}
+  <div class="row">
+    {{ field('day', 'Date', values.day, 'date') }}
+    {{ field('start_time', 'Start time', values.start_time, 'time') }}
+  </div>
+  {% if plan.zone %}
+    <p class="muted">Local time in {{ plan.zone }}. Clearing the date clears the time.</p>
+  {% else %}
+    <p class="muted">Set the <a href="/plans/{{ plan.id }}/edit">plan time zone</a> before adding a time.</p>
+  {% endif %}
+{% endif %}
+{{ field('details', 'Details', values.details, 'textarea', length=4000) }}

@@ -8,6 +8,12 @@ Roamigo helps groups organize a shared plan at their own pace.
 
 ## Local development
 
+On Windows, install uv, Docker Desktop, and Git for Windows in its default location. From the repository root in PowerShell, run `.\scripts\start.cmd`.
+
+The launcher starts Docker Desktop if needed, runs setup, then starts the app. Stop it with Ctrl+C. If prompted to terminate the batch job, enter Y.
+
+For a POSIX shell:
+
 Install [uv](https://docs.astral.sh/uv/), Docker with Compose 2.23.1 or later, and OpenSSL. From the repository root run the following in a POSIX shell.
 
 ```sh

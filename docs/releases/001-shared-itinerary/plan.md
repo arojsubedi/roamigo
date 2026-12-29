@@ -1,0 +1,60 @@
+# Shared itinerary implementation plan
+
+Use one FastAPI application with server-rendered Jinja2 pages, same-origin static assets and small browser enhancements. Use synchronous SQLAlchemy 2 sessions with psycopg and PostgreSQL.
+
+## Delivery and acceptance
+
+Each increment must run independently of later steps. The [specification](spec.md) defines the acceptance criteria. Recheck earlier cases as each increment lands.
+
+| Increment | Deliver | Verify |
+| --- | --- | --- |
+| 1. Private plan | Account creation, sign-in, recovery, My plans, title-only creation and one unscheduled item | R1, cross-account denial, lost response on creation and restart with persisted data |
+| 2. Itinerary | Notes, dates, local times, day navigation, item changes, deletion and edit conflicts | R2–R4 and owner cases in R7–R8 and R12. Test midnight, daylight-saving gaps and failed range changes. |
+| 3. Shared reading | Issue, copy, replace and revoke links. Render the reader view and refresh it on return. | R5–R8 and R12 in separate owner and reader browsers. Check cache headers and redacted logs. |
+| 4. Optional suggestions | Per-link setting, private submission, owner review, adoption and dismissal | R9–R11. Race dismissal against adoption and revocation against submission. Check reader privacy with suggestions on and off. |
+
+## Code organization
+
+Create modules as their first use lands. Keep each feature’s router, input schemas, models, templates and tests together.
+
+| Path | Responsibility |
+| --- | --- |
+| `roamigo/main.py` | App factory, lifespan and router registration |
+| `roamigo/settings.py`, `roamigo/db.py` | Validated environment settings, engine and request sessions |
+| `roamigo/accounts/` | Owner identity, sessions and recovery |
+| `roamigo/plans/` | Ownership, calendar rules, itinerary and shared notes |
+| `roamigo/sharing/` | Link lifecycle and guest access to plans |
+| `roamigo/suggestions/` | Submission and review using sharing policy and ordinary plan operations |
+| `roamigo/ui/` | Shared templates, static assets, [Daybook](../../design/principles.md) theme and accessible controls |
+| `migrations/` | One Alembic revision history |
+| `tests/browser/` | Cross-session journeys |
+
+Compose pages in routes. Pass only authorized fields to templates. Keep simple reads local and extract functions for shared queries, policy checks and multi-record writes. Plans must work without sharing or suggestions. Use the same item creation rules for direct edits and adopted ideas.
+
+## Request and data integrity
+
+**Requests.** Use regular `def` routes and one session per request. Manage the engine through FastAPI lifespan. Validate editable form fields with Pydantic. On failure return field errors with safe input intact. On success commit before returning a 303 redirect. Roll back failures and close the session on completion.
+
+**Identity.** Select a maintained identity integration supporting verified email and recovery before building accounts. Rotate sessions on sign-in and invalidate them on sign-out. Resolve signed-in identity and guest access independently from server-side state. Derive ownership from the account. Scope every child lookup to its plan.
+
+**Sharing.** Issue an unpredictable, revocable credential the owner can copy again. Exchange it for a guest grant and redirect to a clean URL. Check the persisted plan and active link generation on every guest request. Advance the generation on issue, replacement and revocation. Retain it while sharing is off. Require the generation the owner saw for new link actions. Reset suggestions to off on link changes.
+
+**Writes.** Start the transaction before authorization. For changes to an existing plan, lock the plan before its children. Recheck permissions under lock, including the active grant and suggestion setting for guest submissions.
+
+1. For creates and link management, uniquely scope a submission ID to actor or grant, operation and target. Store the outcome with the write. After authorization and before revision or generation comparison, replay a committed retry for identical input. Reject changed input under the same ID. Return a safe receipt or redirect to current state without reissuing credentials.
+2. For new itinerary changes, compare the submitted revision with the locked plan. Return authorized comparison data on conflict. Advance the revision and edit timestamp only for plan or item changes.
+3. Use foreign keys and database constraints. Delete dependent records with their plan. Verify concurrent operations using separate database connections.
+
+**Calendar.** Store both inclusive dates or neither. Normalize a single start date to equal endpoints. Store local item dates, wall-clock times and stable creation order. Use the plan’s IANA zone for today and gap validation, UTC for system timestamps. Check affected items on date or zone changes. Clear dates and times on stranded items only within the confirmed range change.
+
+**Ideas.** Store the original optional date, text, optional display name and review state. Derive placement from the current range at read time. Revalidate the target day at submission. Lock the open idea before settling it. Commit adoption and item creation together. Dismissal changes only review state.
+
+**Refresh.** Recheck access on load, manual refresh, foreground and browser history restoration. Preserve active drafts on network errors or revision changes. Clear private views on confirmed access loss.
+
+## Verification and operation
+
+- Pin Python and dependencies with uv. Document tested setup, migration, Uvicorn startup and test commands alongside the first runnable increment. Keep secrets out of source control.
+- Run Ruff, mypy and pytest in CI. Use FastAPI’s TestClient as a context manager. Use PostgreSQL to test failed commits, authorization, CSRF, input limits and redirects. Exercise migrations on empty and populated databases.
+- Run Playwright journeys with independent sessions. Check Daybook accessibility and layout on mobile and desktop, including manual screen reader and mobile Safari checks.
+- Enforce HTTPS, secure cookies, CSRF checks, escaped output, private no-store responses and a no-referrer policy. Exclude shared views from indexing. Rate-limit authentication, link access and suggestion submission. Keep credentials, identity and plan content out of logs and error reports.
+- Apply migrations once per deployment before serving requests. Check readiness against migrated storage. Before handling real plans, verify recovery email delivery and rehearse an isolated backup restore. Invalidate restored sessions and grants before reopening access.

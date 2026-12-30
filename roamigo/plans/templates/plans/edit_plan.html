@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% from 'plans/fields.html' import field, date_span with context %}
+{% from 'plans/fields.html' import field, date_span, zone_picker with context %}
 {% set heading = 'Edit plan' if plan else 'New plan' %}
 {% block title %}{{ heading }}{% endblock %}
 {% block content %}
@@ -24,19 +24,14 @@
     {% endif %}
     {{ field('title', 'Title', values.title, length=200, required=True) }}
     <details {% if plan or errors.get('start_date') or errors.get('end_date') or errors.get('zone') or errors.get('note') %}open{% endif %}>
-      <summary>Dates, time zone and shared note</summary>
+      <summary>Dates and shared note</summary>
       <div class="stack">
         <div class="row">
           {{ field('start_date', 'Start date', values.start_date, 'date') }}
           {{ field('end_date', 'End date', values.end_date, 'date') }}
         </div>
         <p class="muted">For one day, enter just a start date.</p>
-        {{ field('zone', 'Time zone', values.zone, length=100,
-                 hint='Changing zones keeps the same local times.' if plan else 'Optional until you add a time.',
-                 zone_list=True) }}
-        <datalist id="zones">
-          {% for zone in zones %}<option value="{{ zone }}"></option>{% endfor %}
-        </datalist>
+        {{ zone_picker('start_date') }}
         {{ field('note', 'Shared note', values.note, 'textarea', length=4000) }}
       </div>
     </details>

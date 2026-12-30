@@ -71,7 +71,7 @@ class CalendarError(ValueError):
 
 def check_clock(day: date, clock: time, zone: str | None, name: str) -> None:
     if not zone:
-        raise CalendarError("start_time", "Choose a plan time zone before adding a time.")
+        raise CalendarError("zone", "Choose a time zone for the plan to save this time.")
     local = datetime.combine(day, clock, tzinfo=ZoneInfo(zone))
     # A nonexistent wall time changes on a round trip through UTC. Both folds are valid.
     try:
@@ -104,12 +104,14 @@ def save_item(plan: Plan, item: Item, draft: ItemInput) -> None:
         if not plan.in_range(draft.day):
             raise CalendarError("day", "Choose a date within the plan.")
         if draft.start_time is not None:
-            check_clock(draft.day, draft.start_time, plan.zone, draft.name)
+            zone = plan.zone or draft.zone
+            check_clock(draft.day, draft.start_time, zone, draft.name)
+            plan.zone = zone
     elif draft.start_time is not None:
         if item.day is None:
             raise CalendarError("start_time", "Choose a date before adding a time.")
         draft.start_time = None
-    for field, value in draft.model_dump().items():
+    for field, value in draft.model_dump(exclude={"zone"}).items():
         setattr(item, field, value)
     plan.touch()
 

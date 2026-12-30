@@ -2,10 +2,10 @@
 {% from 'plans/fields.html' import date_span %}
 {% block title %}My plans{% endblock %}
 {% block content %}
-<div class="narrow" data-refresh>
+<section class="plans-home" data-refresh data-auto-refresh>
   <header class="page-head">
     <h1>My plans</h1>
-    <a class="button" href="/plans/new">New plan</a>
+    {% if plans %}<a class="button" href="/plans/new">New plan</a>{% endif %}
   </header>
   {% if plans %}
     <ul class="plan-list">
@@ -19,7 +19,30 @@
       {% endfor %}
     </ul>
   {% else %}
-    <p class="muted">Start with a title. You can add dates and places as you go.</p>
+    <div class="first-plan">
+      <section class="first-plan-intro" aria-labelledby="first-plan-title">
+        <h2 id="first-plan-title">What are you planning?</h2>
+        <p>Give it a name. Add dates and stops as things take shape, then share one itinerary with everyone.</p>
+        <a class="button" href="/plans/new">New plan</a>
+      </section>
+      <section class="plan-starters" aria-labelledby="starter-title">
+        <h2 id="starter-title">Try a starting point</h2>
+        <ul>
+          <li>
+            <a href="/plans/new?idea=weekend">Weekend away</a>
+            <p>Collect places to stay and things to do.</p>
+          </li>
+          <li>
+            <a href="/plans/new?idea=dinner">Dinner with friends</a>
+            <p>Pick a place and a time to meet.</p>
+          </li>
+          <li>
+            <a href="/plans/new?idea=day-trip">Day trip</a>
+            <p>Put your stops in order.</p>
+          </li>
+        </ul>
+      </section>
+    </div>
   {% endif %}
-</div>
+</section>
 {% endblock %}

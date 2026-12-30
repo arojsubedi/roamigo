@@ -175,3 +175,32 @@ def test_r8_delete_and_child_scope(client: TestClient, db: Session) -> None:
     ident = int(plan.split("/")[-1])
     assert db.get(Plan, ident) is None
     assert not db.scalar(select(Item).where(Item.plan_id == ident))
+
+
+def test_first_timed_item_without_device_and_ambiguous_hour(client: TestClient) -> None:
+    day = "2027-11-07"
+    plan = submit(client, "/plans/new", title="Fall weekend", start_date=day)
+    add = plan + "/items/new"
+    fields = form(client.get(add)) | {"name": "Last train", "day": day, "start_time": "01:30"}
+    rejected = client.post(add, data=fields)
+    assert rejected.status_code == 422 and "Choose a time zone" in rejected.text
+    assert client.post(add, data=fields | {"zone": "America/Chicago"}).status_code == 303
+    html = client.get(plan).text
+    assert "Chicago time" in html and "Repeated hour" in html
+    assert BeautifulSoup(html, "html.parser").select_one("time[datetime]") is None
+
+    submit(client, add, name="Coffee", day=day, start_time="09:00", zone="Asia/Tokyo")
+    assert "2027-11-07T09:00:00-06:00" in client.get(plan).text
+    invalid = client.post(add, data=form(client.get(add)) | {"name": "Walk", "place": "a" * 301})
+    assert invalid.status_code == 422
+    assert BeautifulSoup(invalid.text, "html.parser").select_one(
+        ".item-optional[open] #place-error"
+    )
+
+
+def test_only_known_starters_prefill_without_creating_plans(client: TestClient) -> None:
+    for slug, title in [("day-trip", "Day trip"), ("weekend", "Weekend away"), ("unknown", "")]:
+        page = BeautifulSoup(client.get(f"/plans/new?idea={slug}").text, "html.parser")
+        field = page.select_one("#title")
+        assert field and field["value"] == title
+    assert "What are you planning?" in client.get("/plans").text

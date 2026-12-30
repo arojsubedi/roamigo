@@ -6,7 +6,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
-from roamigo.accounts.models import BrowserSession
+from roamigo.accounts.models import Account, BrowserSession
 from roamigo.main import create_app
 from roamigo.settings import Settings
 from tests.helpers import form
@@ -58,3 +58,68 @@ def test_invalid_email_is_rate_limited(guest: TestClient) -> None:
         for _ in range(10):
             assert guest.post("/login", data=data).status_code == 422
         assert guest.post("/login", data=data).status_code == 429
+
+
+def test_profile_is_private_and_only_display_name_is_editable(
+    client: TestClient, other_client: TestClient, guest: TestClient, db: Session
+) -> None:
+    assert guest.get("/profile").headers["location"] == "/"
+    profile = client.get("/profile")
+    key = sha256(client.cookies["roamigo"].encode()).hexdigest()
+    session = db.get(BrowserSession, key)
+    assert session is not None
+    owner = db.get(Account, session.account_id)
+    assert owner is not None
+    email = owner.email
+    csrf = form(profile)
+    assert client.post("/profile", data={"display_name": "Missing CSRF"}).status_code == 403
+    response = client.post(
+        "/profile",
+        data={
+            **csrf,
+            "display_name": "  Jīn & Maya  ",
+            "email": "fake@example.com",
+            "account_id": "-1",
+        },
+        follow_redirects=True,
+    )
+    assert response.status_code == 200
+    assert "Profile saved." in response.text
+    assert 'value="Jīn &amp; Maya"' in response.text
+    assert email in response.text and "fake@example.com" not in response.text
+    other = other_client.get("/profile")
+    assert "Jīn" not in other.text and email not in other.text
+
+    for invalid in ("x" * 81, "Two\nlines", "Nul\x00"):
+        rejected = client.post("/profile", data={**csrf, "display_name": invalid})
+        assert rejected.status_code == 422
+        assert 'aria-invalid="true"' in rejected.text
+    db.refresh(owner)
+    assert owner.display_name == "Jīn & Maya"
+    assert client.post("/profile", data={**csrf, "display_name": "  "}).status_code == 303
+    db.refresh(owner)
+    assert owner.display_name is None
+
+
+def test_mailpit_guidance_only_with_local_app_and_auth(settings: Settings) -> None:
+    local = settings.model_copy(
+        update={
+            "base_url": "http://localhost:8000",
+            "auth_url": "http://127.0.0.1:9999",
+            "mailpit_url": "http://localhost:8025",
+        }
+    )
+    for config, show_inbox in [
+        (local, True),
+        (local.model_copy(update={"auth_url": "https://auth.example"}), False),
+        (local.model_copy(update={"base_url": "https://roamigo.example"}), False),
+    ]:
+        with TestClient(create_app(config), base_url=config.base_url) as visitor:
+            page = visitor.get("/")
+            assert ('href="http://localhost:8025"' in page.text) == show_inbox
+            with patch("roamigo.accounts.routes.auth_post") as send:
+                send.return_value.is_success = True
+                response = visitor.post("/login", data={**form(page), "email": "maya@example.com"})
+            assert response.status_code == 200
+            assert ("Check Mailpit" in response.text) == show_inbox
+            assert ('href="http://localhost:8025"' in response.text) == show_inbox

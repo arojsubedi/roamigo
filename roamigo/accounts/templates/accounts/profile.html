@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Profile{% endblock %}
+{% block content %}
+<section class="stack narrow">
+  <h1>Profile</h1>
+  <div class="field">
+    <strong>Verified email</strong>
+    <p>{{ email }}</p>
+  </div>
+  <form class="stack" method="post" action="/profile" data-save data-editor data-source="/profile">
+    {{ csrf_input(request) }}
+    <div class="field">
+      <label for="display-name">Display name (optional)</label>
+      <input id="display-name" name="display_name" autocomplete="nickname" maxlength="80"
+             value="{{ display_name or '' }}" aria-describedby="name-hint{% if error %} name-error{% endif %}"
+             {% if error %}aria-invalid="true"{% endif %}>
+      <p class="muted" id="name-hint">Only you can see your name and email.</p>
+      {% if error %}<p class="error" role="alert" id="name-error">{{ error }}</p>{% endif %}
+    </div>
+    <div class="actions">
+      <button class="button">Save changes</button>
+      <a href="/plans">Back to plans</a>
+    </div>
+    {% if saved %}<p role="status">Profile saved.</p>{% endif %}
+  </form>
+</section>
+{% endblock %}

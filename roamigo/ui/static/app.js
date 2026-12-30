@@ -1,9 +1,4 @@
 const main = document.querySelector("main");
-const zone = document.querySelector("[data-zone]");
-if (zone && !zone.value && globalThis.Intl?.DateTimeFormat) {
-  zone.value = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
-}
-
 function installSharing() {
   const shareURL = main.querySelector("#share-url");
   if (!shareURL) return;
@@ -34,12 +29,7 @@ function installSharing() {
 installSharing();
 
 const parse = async response => new DOMParser().parseFromString(await response.text(), "text/html");
-const checked = document.createElement("span");
-function markChecked() {
-  checked.textContent = "Last checked " + new Date().toLocaleTimeString([], {
-    hour: "numeric", minute: "2-digit"
-  });
-}
+let lastChecked = new Date();
 let refreshing = false;
 let saving = false;
 
@@ -92,6 +82,7 @@ async function refresh() {
     } else {
       const fresh = doc.querySelector("[data-refresh]");
       if (!fresh) throw Error();
+      enhanceItinerary(fresh);
       const changed = view.hasAttribute("data-sharing")
         ? view.dataset.sharing !== fresh.dataset.sharing
         : !view.isEqualNode(fresh);
@@ -106,24 +97,29 @@ async function refresh() {
         status.textContent = "";
       }
     }
-    markChecked();
+    lastChecked = new Date();
+    if (view?.hasAttribute("data-auto-refresh")) main.querySelector(".freshness").hidden = true;
   } catch {
-    status.textContent = "Couldn’t refresh. This plan may be out of date.";
+    if (!status.isConnected) return;
+    main.querySelector(".freshness").hidden = false;
+    const time = lastChecked.toLocaleTimeString([], {hour: "numeric", minute: "2-digit"});
+    status.textContent = `Couldn’t refresh. This page may be out of date. Last checked at ${time}.`;
   } finally {
     refreshing = false;
   }
 }
 
 function installRefresh() {
+  enhanceItinerary(main);
   if (!main.querySelector("[data-refresh], [data-editor]")) return;
   const footer = document.createElement("div");
   footer.className = "freshness";
+  footer.hidden = Boolean(main.querySelector("[data-auto-refresh]"));
   const button = document.createElement("button");
   button.className = "text-button";
   button.textContent = "Refresh";
   button.onclick = refresh;
-  markChecked();
-  footer.append(checked, button);
+  footer.append(button);
   main.append(footer);
 }
 installRefresh();

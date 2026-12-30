@@ -5,7 +5,13 @@
 {% macro entries(rows) %}
   {% for item in rows %}
     <div class="item">
-      {% if item.start_time %}<time class="time">{{ item.start_time.strftime('%H:%M') }}</time>{% endif %}
+      {% if item.start_time %}
+        {% set stamp = instant(item.day, item.start_time, plan.zone) %}
+        <div class="time-group">
+          <time class="time"{% if stamp %} datetime="{{ stamp }}"{% endif %}>{{ item.start_time.strftime('%H:%M') }}</time>
+          {% if not stamp %}<span class="muted viewer-time">Repeated hour</span>{% endif %}
+        </div>
+      {% endif %}
       <div class="item-body">
         <h3>{{ item.name }}</h3>
         {% if item.place %}<p>{{ item.place }}</p>{% endif %}
@@ -26,7 +32,7 @@
   <header class="page-head">
     <div>
       {% if days %}
-        <p class="eyebrow">{{ date_span(plan) }}{% if plan.zone %} · {{ plan.zone }}{% endif %}</p>
+        <p class="eyebrow">{{ date_span(plan) }}{% if plan.zone %} · <span title="{{ plan.zone }}">{{ plan.zone.split('/')[-1]|replace('_', ' ') }} time</span>{% endif %}</p>
       {% endif %}
       <h1>{{ plan.title }}</h1>
     </div>
@@ -43,7 +49,7 @@
     <nav class="day-nav" aria-label="Itinerary days">
       <a href="?day=all" {% if not selected %}aria-current="page"{% endif %}>All days</a>
       {% for day in days %}
-        <a href="?day={{ day }}" {% if day == selected %}aria-current="page"{% endif %}>{{ day.strftime('%a, %b %-d') }}</a>
+        <a href="?day={{ day }}" {% if day == selected %}aria-current="page"{% endif %}>{{ day.strftime('%a, %b') }} {{ day.day }}</a>
       {% endfor %}
       {% if agenda.get(None) %}<a href="#unscheduled">Unscheduled</a>{% endif %}
     </nav>
@@ -53,7 +59,7 @@
     <div class="agenda">
       {% for day in days if not selected or day == selected %}
         <section>
-          <h2>{{ day.strftime('%A, %B %-d') }}</h2>
+          <h2>{{ day.strftime('%A, %B') }} {{ day.day }}</h2>
           {% set rows = agenda.get(day, []) %}
           {% if rows %}
             {{ entries(rows|selectattr('start_time')) }}

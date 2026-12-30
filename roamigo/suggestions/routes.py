@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from roamigo.accounts.auth import Owner, limit
 from roamigo.db import DB
-from roamigo.plans.forms import Fields, FormData, ItemInput, field_errors
+from roamigo.plans.forms import ZONES, Fields, FormData, ItemInput, field_errors
 from roamigo.plans.models import Plan
 from roamigo.plans.service import CalendarError, add_item, owned_plan, reserve_creation
 from roamigo.sharing.access import reader_plan
@@ -149,6 +149,7 @@ def review(request: Request, db: DB, owner: Owner, plan_id: int, idea_id: int) -
         "suggestions/review.html",
         plan=plan,
         idea=idea,
+        zones=ZONES,
         values={
             "submission_id": uuid4(),
             "name": idea.message,
@@ -205,6 +206,7 @@ def adopt(
         status_code=409 if conflict else 422,
         plan=plan,
         idea=idea,
+        zones=ZONES,
         values=form,
         errors=errors,
         conflict=conflict,

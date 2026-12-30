@@ -1,15 +1,23 @@
-{% from 'plans/fields.html' import field with context %}
+{% from 'plans/fields.html' import field, zone_picker with context %}
 {{ field('name', 'Name', values.name, length=200, required=True) }}
-{{ field('place', 'Place or meeting point', values.place, length=300) }}
 {% if plan.start_date or values.day or values.start_time or errors.get('day') or errors.get('start_time') %}
-  <div class="row">
-    {{ field('day', 'Date', values.day, 'date') }}
-    {{ field('start_time', 'Start time', values.start_time, 'time') }}
+  <div class="time-context">
+    <div class="row">
+      {{ field('day', 'Date', values.day, 'date') }}
+      {{ field('start_time', 'Start time', values.start_time, 'time') }}
+    </div>
+    {% if plan.zone and not errors.get('zone') %}
+      <p class="muted">Times in {{ plan.zone.split('/')[-1]|replace('_', ' ') }}. <a href="/plans/{{ plan.id }}/edit" target="_blank" rel="noopener">Change plan time zone<span class="sr-only"> in a new tab</span></a></p>
+    {% else %}
+      {{ zone_picker('start_time') }}
+    {% endif %}
+    {% if item and item.start_time %}<p class="muted">Clearing the date also clears the time.</p>{% endif %}
   </div>
-  {% if plan.zone %}
-    <p class="muted">Local time in {{ plan.zone }}. Clearing the date clears the time.</p>
-  {% else %}
-    <p class="muted">Set the <a href="/plans/{{ plan.id }}/edit">plan time zone</a> before adding a time.</p>
-  {% endif %}
 {% endif %}
-{{ field('details', 'Details', values.details, 'textarea', length=4000) }}
+<details class="item-optional" {% if values.place or values.details or errors.get('place') or errors.get('details') %}open{% endif %}>
+  <summary>Place and details</summary>
+  <div class="stack">
+    {{ field('place', 'Place or meeting point', values.place, length=300) }}
+    {{ field('details', 'Details', values.details, 'textarea', length=4000) }}
+  </div>
+</details>

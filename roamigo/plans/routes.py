@@ -1,5 +1,4 @@
 from uuid import uuid4
-from zoneinfo import available_timezones
 
 from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.responses import RedirectResponse
@@ -10,7 +9,7 @@ from roamigo.accounts.auth import Owner
 from roamigo.db import DB
 from roamigo.ui import render
 
-from .forms import FormData, ItemInput, PlanInput, field_errors
+from .forms import ZONES, FormData, ItemInput, PlanInput, field_errors
 from .models import Item, Plan
 from .service import (
     CalendarError,
@@ -24,7 +23,7 @@ from .service import (
 from .views import render_plan
 
 router = APIRouter(prefix="/plans")
-ZONES = sorted(available_timezones())
+IDEAS = {"weekend": "Weekend away", "dinner": "Dinner with friends", "day-trip": "Day trip"}
 
 
 @router.get("")
@@ -58,6 +57,8 @@ def edit_plan(request: Request, db: DB, owner: Owner, plan_id: int, values: Form
 def plan_form(
     request: Request, db: DB, owner_id: int, values: FormData, plan: Plan | None = None
 ) -> Response:
+    prefill = {"title": IDEAS.get(request.query_params.get("idea", ""), "")}
+
     def editor(
         errors: dict[str, str] | None = None,
         *,
@@ -71,7 +72,7 @@ def plan_form(
             status_code=409 if conflict else 422 if errors else 200,
             submission_id=values.get("submission_id") or uuid4(),
             plan=plan,
-            values=values if request.method == "POST" else plan or {},
+            values=values if request.method == "POST" else plan or prefill,
             errors=errors or {},
             conflict=conflict,
             stranded=stranded,
@@ -87,6 +88,8 @@ def plan_form(
         draft = PlanInput.model_validate(values)
     except ValidationError as exc:
         return editor(field_errors(exc))
+    if plan and "zone" not in values:
+        draft.zone = plan.zone
     if date_error := draft.date_error():
         return editor({"end_date": date_error})
     draft.end_date = draft.end_date or draft.start_date
@@ -152,6 +155,7 @@ def item_form(
             submission_id=values.get("submission_id") or uuid4(),
             plan=plan,
             item=item,
+            zones=ZONES,
             conflict=stale,
             errors=errors or {},
             values=values

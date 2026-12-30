@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Roamigo{% endblock %} · Roamigo</title>
   <link rel="stylesheet" href="/static/daybook.css">
+  <script src="/static/itinerary.js" defer></script>
   <script src="/static/app.js" defer></script>
 </head>
 <body>
@@ -18,7 +19,8 @@
     </a>
     {% if signed_in %}
     <nav aria-label="Account">
-      <a href="/plans">My plans</a>
+      <a href="/plans"{% if request.url.path == '/plans' %} aria-current="page"{% endif %}>My plans</a>
+      <a href="/profile"{% if request.url.path == '/profile' %} aria-current="page"{% endif %}>Profile</a>
       <form method="post" action="/logout">{{ csrf_input(request) }}<button class="text-button">Sign out</button></form>
     </nav>
     {% endif %}

@@ -1,5 +1,5 @@
 from collections import defaultdict
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -25,6 +25,14 @@ def selected_day(plan: Plan, day: str | None) -> date | None:
         if plan.in_range(requested):
             return requested
     return None
+
+
+def instant(day: date, clock: time, zone: str) -> str | None:
+    local = datetime.combine(day, clock, tzinfo=ZoneInfo(zone))
+    # A repeated hour maps to two instants. Keep only the shared wall time in that case.
+    if local.utcoffset() != local.replace(fold=1).utcoffset():
+        return None
+    return local.isoformat()
 
 
 def render_plan(
@@ -58,6 +66,7 @@ def render_plan(
         days=days,
         selected=selected,
         agenda=agenda,
+        instant=instant,
         reader=reader,
         **extra,
     )

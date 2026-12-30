@@ -1,13 +1,14 @@
-from playwright.sync_api import Page, Route, expect
+from playwright.sync_api import Browser, Page, Route, expect
 
 
 def test_mobile_day_change_and_unscheduling(owner_page: Page) -> None:
     page = owner_page
     page.get_by_role("link", name="New plan").click()
     page.get_by_label("Title").fill("Weekend by the lake")
-    page.locator("summary").click()
+    page.get_by_text("Dates and shared note").click()
     page.get_by_label("Start date").fill("2027-04-10")
     page.get_by_label("End date").fill("2027-04-11")
+    page.locator(".zone-picker summary").click()
     page.get_by_label("Time zone", exact=True).fill("America/Denver")
     page.get_by_role("button", name="Create plan").click()
     page.get_by_role("link", name="Sun, Apr 11").click()
@@ -91,3 +92,40 @@ def test_r12_keyboard_and_long_titles_reflow(owner_page: Page) -> None:
     page.keyboard.press("Enter")
     expect(page.get_by_role("alert")).to_have_text("Enter a name.")
     expect(page.get_by_label("Name", exact=True)).to_be_focused()
+
+
+def test_destination_time_and_viewer_day(owner_page: Page, browser: Browser) -> None:
+    owner = browser.new_page(
+        timezone_id="America/Los_Angeles", storage_state=owner_page.context.storage_state()
+    )
+    owner.goto(owner_page.url)
+    owner.get_by_role("link", name="Dinner with friends").click()
+    expect(owner.get_by_label("Title")).to_have_value("Dinner with friends")
+    owner.get_by_text("Dates and shared note").click()
+    owner.get_by_label("Start date").fill("2027-04-10")
+    expect(owner.locator(".zone-picker summary")).to_contain_text("Los Angeles")
+    owner.get_by_role("button", name="Create plan").click()
+    owner.get_by_role("link", name="Add an item").click()
+    expect(owner.get_by_label("Place or meeting point")).to_be_hidden()
+    owner.get_by_label("Name").fill("Dessert")
+    owner.get_by_label("Start time").fill("23:30")
+    owner.get_by_text("Place and details").click()
+    owner.get_by_label("Place or meeting point").fill("West patio")
+    owner.get_by_role("button", name="Add item").click()
+    expect(owner.locator("time")).to_have_text("23:30")
+    expect(owner.locator(".viewer-time")).to_have_count(0)
+
+    viewer = browser.new_page(
+        timezone_id="America/Chicago",
+        viewport={"width": 320, "height": 740},
+        storage_state=owner.context.storage_state(),
+    )
+    viewer.goto(owner.url)
+    expect(viewer.locator("time")).to_have_text("23:30")
+    expect(viewer.locator(".viewer-time")).to_have_text("Apr 11, 01:30 your time")
+    expect(viewer.get_by_text("West patio")).to_be_visible()
+    assert viewer.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    viewer.get_by_role("link", name="Edit plan").click()
+    expect(viewer.locator("#zone")).to_have_value("America/Los_Angeles")
+    viewer.close()
+    owner.close()

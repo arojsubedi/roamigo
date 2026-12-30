@@ -2,7 +2,7 @@ import secrets
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
-from sqlalchemy import JSON, DateTime, ForeignKey
+from sqlalchemy import JSON, DateTime, ForeignKey, String
 from sqlalchemy.ext.mutable import MutableDict
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -17,6 +17,7 @@ class Account(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     subject: Mapped[UUID] = mapped_column(unique=True)
     email: Mapped[str]
+    display_name: Mapped[str | None] = mapped_column(String(80))
 
 
 class BrowserSession(Base):

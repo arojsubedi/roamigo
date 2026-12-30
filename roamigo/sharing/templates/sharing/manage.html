@@ -4,7 +4,7 @@
 <section class="narrow stack" data-refresh data-sharing="{{ plan.revision }}:{{ share.generation if share else 0 }}:{{ share.suggestions if share else false }}">
   <a href="/plans/{{ plan.id }}">Back to plan</a>
   <h1>Share {{ plan.title }}</h1>
-  <p>Anyone with the link, including someone it’s forwarded to, can read the dates, time zone, schedule, meeting places and notes without signing in.</p>
+  <p>Anyone with the link, including someone it’s forwarded to, can read the dates, schedule, meeting places and notes without signing in.</p>
   {% if url %}
     <div class="field">
       <label for="share-url">Plan link</label>

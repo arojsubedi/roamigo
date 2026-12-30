@@ -1,11 +1,8 @@
 from datetime import date, time
 from typing import Annotated
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError, available_timezones
 
 from fastapi import Depends, Request
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, ValidationError, field_validator
-
-ZONES = sorted(available_timezones())
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 
 async def _form_data(request: Request) -> dict[str, str]:
@@ -53,25 +50,11 @@ class Fields(BaseModel):
         return value
 
 
-def validate_zone(value: str | None) -> str | None:
-    if not value:
-        return None
-    try:
-        ZoneInfo(value)
-    except (ZoneInfoNotFoundError, ValueError):
-        raise ValueError("Choose a city time zone such as America/Chicago.") from None
-    return value
-
-
-PlanZone = Annotated[str | None, Field(max_length=100), AfterValidator(validate_zone)]
-
-
 class PlanInput(Fields):
     title: str = Field(min_length=1, max_length=200)
     note: str = Field(default="", max_length=4000)
     start_date: date | None = None
     end_date: date | None = None
-    zone: PlanZone = None
 
     def date_error(self) -> str | None:
         if self.end_date is not None:
@@ -90,7 +73,6 @@ class ItemInput(Fields):
     details: str = Field(default="", max_length=4000)
     day: date | None = None
     start_time: time | None = None
-    zone: PlanZone = None
 
     @field_validator("start_time", mode="before")
     @classmethod

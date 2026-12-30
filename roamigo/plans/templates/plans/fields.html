@@ -1,9 +1,9 @@
-{% macro field(name, label, value='', type='text', length=None, required=False, hint='', zone_list=False) -%}
+{% macro field(name, label, value='', type='text', length=None, required=False, hint='') -%}
   <div class="field">
     <label for="{{ name }}">{{ label }}</label>
     {% if hint %}<span class="muted" id="{{ name }}-hint">{{ hint }}</span>{% endif %}
     {% set common -%}
-        id="{{ name }}" name="{{ name }}" {% if zone_list %}list="zones" autocapitalize="off" spellcheck="false"{% endif %}
+        id="{{ name }}" name="{{ name }}"
         {% if length %}maxlength="{{ length }}"{% endif %}
         {% if required %}required{% endif %}
         {% if errors.get(name) %}aria-invalid="true"{% endif %}
@@ -26,15 +26,4 @@
   {% if plan.start_date %}
     {{ plan.start_date.strftime('%b') }} {{ plan.start_date.day }}, {{ plan.start_date.year }}{% if plan.start_date != plan.end_date %} – {{ plan.end_date.strftime('%b') }} {{ plan.end_date.day }}, {{ plan.end_date.year }}{% endif %}
   {% endif %}
-{%- endmacro %}
-
-{% macro zone_picker(trigger) -%}
-  <details class="zone-picker" data-zone-for="{{ trigger }}" {% if errors.get('zone') %}open{% endif %}>
-    <summary>Plan time · <span>{{ values.zone.split('/')[-1]|replace('_', ' ') if values.zone else 'Choose a time zone' }}</span></summary>
-    {{ field('zone', 'Time zone', values.zone, length=100, zone_list=True,
-             hint='Choose a city in the same time zone as your destination. Changing zones keeps the same clock times.') }}
-    <datalist id="zones">
-      {% for zone in zones %}<option value="{{ zone }}">{{ zone.split('/')[-1]|replace('_', ' ') }}</option>{% endfor %}
-    </datalist>
-  </details>
 {%- endmacro %}

@@ -1,6 +1,4 @@
 from concurrent.futures import ThreadPoolExecutor
-from datetime import UTC, datetime
-from unittest.mock import patch
 
 from bs4 import BeautifulSoup
 from fastapi.testclient import TestClient
@@ -53,7 +51,7 @@ def test_private_creation_and_retry(client: TestClient, other_client: TestClient
     assert other_client.post(plan + "/edit", data=form(other_client.get(path))).status_code == 404
 
 
-def test_r2_agenda_and_local_midnight(client: TestClient) -> None:
+def test_r2_agenda_order(client: TestClient) -> None:
     plan = submit(client, "/plans/new", title="Weekend")
     add = plan + "/items/new"
     submit(client, add, name="Picnic")
@@ -66,14 +64,6 @@ def test_r2_agenda_and_local_midnight(client: TestClient) -> None:
     labels = ["11:30", "Picnic", "Dinner", "Time open", "Walk", "Train"]
     assert [agenda.index(n) for n in labels] == sorted(agenda.index(n) for n in labels)
     assert "West gate\nBring water" in agenda
-
-    with patch("roamigo.plans.views.datetime") as clock:
-        for hour, expected in [(0, "Picnic"), (6, "Train")]:
-            instant = datetime(2027, 4, 11, hour, tzinfo=UTC)
-            clock.now.side_effect = instant.astimezone
-            current = client.get(plan).text
-            assert expected in current
-            assert ("Picnic" in current) != ("Train" in current)
 
 
 def test_r3_range_change_is_atomic(client: TestClient, db: Session) -> None:
@@ -107,21 +97,21 @@ def test_r3_range_change_is_atomic(client: TestClient, db: Session) -> None:
     assert all(row.day is None and row.start_time is None for row in rows)
 
 
-def test_r4_zone_changes_and_removal(client: TestClient) -> None:
+def test_r4_clock_time_and_removal(client: TestClient, db: Session) -> None:
     day = "2027-03-14"
-    values = {"title": "Cookout", "start_date": day, "zone": "America/Denver"}
+    values = {"title": "Cookout", "start_date": day}
     plan = submit(client, "/plans/new", **values)
-    assert "All days" not in client.get(plan).text
+    legacy = db.get(Plan, int(plan.rsplit("/", 1)[1]))
+    assert legacy is not None
+    legacy.zone = "America/Denver"
+    db.commit()
+    agenda = client.get(plan).text
+    assert "All days" not in agenda and "Denver" not in agenda
     add = plan + "/items/new"
     draft = form(client.get(add)) | {"name": "Fire pit", "day": day, "start_time": "02:15"}
-    assert "daylight-saving gap" in client.post(add, data=draft).text
     assert client.post(add, data=draft | {"day": ""}).status_code == 422
     assert client.post(add, data=draft | {"day": SAT}).status_code == 422
-    submit(client, plan + "/edit", **(values | {"zone": "UTC"}))
-    submit(client, add, name="Fire pit", day=day, start_time="02:15")
-    edit = plan + "/edit"
-    assert client.post(edit, data=form(client.get(edit)) | values).status_code == 422
-    submit(client, edit, **(values | {"zone": "Asia/Tokyo"}))
+    assert client.post(add, data=draft).status_code == 303
     assert "02:15" in client.get(plan).text
     path = item_path(client, plan, "Fire pit")
     submit(client, path, name="Fire pit", place="North", day="", start_time="02:15")
@@ -177,20 +167,13 @@ def test_r8_delete_and_child_scope(client: TestClient, db: Session) -> None:
     assert not db.scalar(select(Item).where(Item.plan_id == ident))
 
 
-def test_first_timed_item_without_device_and_ambiguous_hour(client: TestClient) -> None:
+def test_first_timed_item_does_not_need_zone(client: TestClient) -> None:
     day = "2027-11-07"
     plan = submit(client, "/plans/new", title="Fall weekend", start_date=day)
     add = plan + "/items/new"
     fields = form(client.get(add)) | {"name": "Last train", "day": day, "start_time": "01:30"}
-    rejected = client.post(add, data=fields)
-    assert rejected.status_code == 422 and "Choose a time zone" in rejected.text
-    assert client.post(add, data=fields | {"zone": "America/Chicago"}).status_code == 303
-    html = client.get(plan).text
-    assert "Chicago time" in html and "Repeated hour" in html
-    assert BeautifulSoup(html, "html.parser").select_one("time[datetime]") is None
-
-    submit(client, add, name="Coffee", day=day, start_time="09:00", zone="Asia/Tokyo")
-    assert "2027-11-07T09:00:00-06:00" in client.get(plan).text
+    assert client.post(add, data=fields).status_code == 303
+    assert "01:30" in client.get(plan).text
     invalid = client.post(add, data=form(client.get(add)) | {"name": "Walk", "place": "a" * 301})
     assert invalid.status_code == 422
     assert BeautifulSoup(invalid.text, "html.parser").select_one(

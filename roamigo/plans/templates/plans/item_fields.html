@@ -1,4 +1,4 @@
-{% from 'plans/fields.html' import field, zone_picker with context %}
+{% from 'plans/fields.html' import field with context %}
 {{ field('name', 'Name', values.name, length=200, required=True) }}
 {% if plan.start_date or values.day or values.start_time or errors.get('day') or errors.get('start_time') %}
   <div class="time-context">
@@ -6,11 +6,6 @@
       {{ field('day', 'Date', values.day, 'date') }}
       {{ field('start_time', 'Start time', values.start_time, 'time') }}
     </div>
-    {% if plan.zone and not errors.get('zone') %}
-      <p class="muted">Times in {{ plan.zone.split('/')[-1]|replace('_', ' ') }}. <a href="/plans/{{ plan.id }}/edit" target="_blank" rel="noopener">Change plan time zone<span class="sr-only"> in a new tab</span></a></p>
-    {% else %}
-      {{ zone_picker('start_time') }}
-    {% endif %}
     {% if item and item.start_time %}<p class="muted">Clearing the date also clears the time.</p>{% endif %}
   </div>
 {% endif %}

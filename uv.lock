@@ -576,7 +576,6 @@ dependencies = [
     { name = "pydantic-settings" },
     { name = "python-multipart" },
     { name = "sqlalchemy" },
-    { name = "tzdata" },
     { name = "uvicorn" },
 ]
 
@@ -601,7 +600,6 @@ requires-dist = [
     { name = "pydantic-settings", specifier = ">=2.9" },
     { name = "python-multipart", specifier = ">=0.0.20" },
     { name = "sqlalchemy", specifier = ">=2.0,<2.1" },
-    { name = "tzdata", specifier = ">=2026.6" },
     { name = "uvicorn", specifier = ">=0.34" },
 ]
 

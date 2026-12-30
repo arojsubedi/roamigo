@@ -1,7 +1,5 @@
-from datetime import UTC, date, datetime, time
 from hashlib import sha256
 from uuid import UUID
-from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException
 from sqlalchemy import select
@@ -69,21 +67,6 @@ class CalendarError(ValueError):
         super().__init__(message)
 
 
-def check_clock(day: date, clock: time, zone: str | None, name: str) -> None:
-    if not zone:
-        raise CalendarError("zone", "Choose a time zone for the plan to save this time.")
-    local = datetime.combine(day, clock, tzinfo=ZoneInfo(zone))
-    # A nonexistent wall time changes on a round trip through UTC. Both folds are valid.
-    try:
-        round_trip = local.astimezone(UTC).astimezone(local.tzinfo)
-    except OverflowError:
-        raise CalendarError("start_time", "Choose a date within the supported range.") from None
-    if round_trip != local:
-        raise CalendarError(
-            "start_time", f"{name} falls in a daylight-saving gap in {zone}. Choose another time."
-        )
-
-
 def affected_items(db: Session, plan: Plan, draft: PlanInput) -> list[Item]:
     stranded = []
     for item in db.scalars(select(Item).where(Item.plan_id == plan.id, Item.day.is_not(None))):
@@ -94,8 +77,6 @@ def affected_items(db: Session, plan: Plan, draft: PlanInput) -> list[Item]:
             and draft.start_date <= item.day <= draft.end_date
         ):
             stranded.append(item)
-        elif item.start_time is not None:
-            check_clock(item.day, item.start_time, draft.zone, item.name)
     return stranded
 
 
@@ -103,15 +84,11 @@ def save_item(plan: Plan, item: Item, draft: ItemInput) -> None:
     if draft.day is not None:
         if not plan.in_range(draft.day):
             raise CalendarError("day", "Choose a date within the plan.")
-        if draft.start_time is not None:
-            zone = plan.zone or draft.zone
-            check_clock(draft.day, draft.start_time, zone, draft.name)
-            plan.zone = zone
     elif draft.start_time is not None:
         if item.day is None:
             raise CalendarError("start_time", "Choose a date before adding a time.")
         draft.start_time = None
-    for field, value in draft.model_dump(exclude={"zone"}).items():
+    for field, value in draft.model_dump().items():
         setattr(item, field, value)
     plan.touch()
 

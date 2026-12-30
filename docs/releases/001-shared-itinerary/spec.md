@@ -8,21 +8,21 @@ An owner registers with a verified email address, signs in, signs out and can re
 
 **Profile** lets the owner set or clear a private display name and see their verified email. The email is read-only. Neither field appears in the reader view.
 
-A nonblank title creates a private plan. Offer **Add an item** immediately. A shared note, dates and time zone are optional. Allow editing these details later. Use plain text, support international names and preserve meaningful line breaks.
+A nonblank title creates a private plan. Offer **Add an item** immediately. A shared note and dates are optional. Allow editing these details later. Use plain text, support international names and preserve meaningful line breaks.
 
 ## Schedule
 
 - **Dates.** Use an inclusive range. A start date alone means one day. Reject an end alone or before the start. Adding dates preserves existing items.
 - **Items.** Require only a nonblank name. Show date and time controls on dated plans. Keep optional place and details together behind a disclosure that opens for existing values or errors. Keep undated items under **Unscheduled**. Removing a date clears the time, with the consequence shown before saving.
-- **Local time.** Use the organizer’s device zone by default when dates are added. Allow a destination override. A timed item needs a date and a plan zone. If detection is unavailable, ask for the zone when first needed. Keep the shared clock time primary and show the viewer’s equivalent when different, including a date change. Changing the plan zone preserves clock times. Reject times in daylight-saving gaps and identify the affected item. For repeated hours, show only the plan time and zone.
+- **Schedule time.** Save the date and clock time as entered. Every viewer sees the same values. A timed item needs a date. A place is optional. Record system timestamps in UTC.
 - **Order.** In **All days**, show each day chronologically, then Unscheduled. Within a day sort timed entries by time, then show flexible entries under **Time open**. Break ties by creation order. Allow duplicate names and simultaneous activities.
-- **Navigation.** For multiple days offer All days and direct day selection. Open on today in the plan zone when within the range. Otherwise open the overview, including when the zone is unknown. Keep Unscheduled reachable. Omit the selector for one day.
+- **Navigation.** For multiple days offer All days and direct day selection. Open on the overview. Keep Unscheduled reachable. Omit the selector for one day.
 - **Changes.** The owner can edit, move and remove items. If a date change would strand items, list them and offer to move them to Unscheduled without times. Apply both changes together only on confirmation. Cancel or failure preserves the original schedule. This includes clearing all dates.
 - **Deletion.** Name the item or plan in its confirmation. Explain that deleting a plan also removes shared access and submitted ideas. Cancel leaves everything intact.
 
 ## Sharing
 
-Only the owner can change the itinerary, manage sharing or review ideas. **Share** explains that anyone with the link can read the title, dates, zone, schedule, notes and meeting places, including anyone who receives a forwarded copy.
+Only the owner can change the itinerary, manage sharing or review ideas. **Share** explains that anyone with the link can read the title, dates, schedule, notes and meeting places, including anyone who receives a forwarded copy.
 
 The owner explicitly creates one link. Support copying, manual URL selection and the device share sheet when available. Copying preserves access. Opening the link shows the current saved plan without changing a visitor’s signed-in account or adding it to My plans. Exclude account data, other plans and private ideas from reader responses.
 
@@ -42,7 +42,7 @@ Keep an idea under its original day whenever that date is in range. Otherwise sh
 
 Follow the [Daybook principles](../../design/principles.md). Keep time, place and meeting instructions visible on phones and desktops. An empty day shows one relevant owner action or “Nothing scheduled yet” for readers.
 
-- Fetch current data on open, Refresh and return to a tab. On a network failure mark loaded content as potentially stale and show the last successful check. Keep the timestamp out of the up-to-date view. A cold offline visit can use the browser’s retry page. Do not queue writes.
+- Fetch current data on open and on return to a tab. Show a short stale-state message on a network failure. Use ordinary browser reload for manual refresh.
 - Preserve unsaved input during refresh or failed saves. Distinguish an unknown outcome from a confirmed failure. Support retry without duplicating the operation.
 - If another edit won, show the saved version alongside the draft. Let the owner reapply or discard changes. Never silently overwrite newer edits or restore a deleted item.
 - Clear private content on confirmed access loss. Offer sign-in for an expired owner session or the unavailable message for a revoked link.
@@ -53,13 +53,13 @@ Run cases independently through the UI and relevant server entry points. Use sep
 
 | ID | Starting state and action | Observable result |
 | --- | --- | --- |
-| R1 | With device zone detection unavailable, Maya creates an account, signs in, submits whitespace as a title, then creates “Weekend by the lake” with no dates and adds “Picnic”. Sign out, restart the service, recover access and sign in on another device. | Invalid submission creates nothing. Exactly one private plan reopens with the unscheduled picnic. A different account cannot list or open it. |
-| R2 | Give an undated picnic plan April 10–11, 2027 in America/Denver. Schedule dinner at 18:00 and the existing picnic at 11:30 on Saturday, add an untimed Saturday walk and a Sunday train at 10:00. Add a meeting note. | All days shows picnic, dinner, walk, then train. The note survives reload. At 18:00 Saturday in Denver a Tokyo device opens the plan on Saturday and shows the picnic at 11:30 Denver time with 02:30 on Sunday in Tokyo. No participation step appears. |
+| R1 | Maya creates an account, signs in, submits whitespace as a title, then creates “Weekend by the lake” with no dates and adds “Picnic”. Sign out, restart the service, recover access and sign in on another device. | Invalid submission creates nothing. Exactly one private plan reopens with the unscheduled picnic. A different account cannot list or open it. |
+| R2 | Give an undated picnic plan April 10–11, 2027. Schedule dinner at 18:00 and the existing picnic at 11:30 on Saturday, add an untimed Saturday walk and a Sunday train at 10:00. Add a meeting note. | All days shows picnic, dinner, walk, then train. The note survives reload. Viewers in different time zones see the same dates and clock times. No participation step appears. |
 | R3 | Reject an end alone and a reversed range. Move the walk to Sunday. Shorten the weekend to Saturday. Cancel, simulate a failed save, then retry with explicit unscheduling. Try tied times and reload. | Invalid, canceled and failed changes preserve both days and the move. The train and walk survive under Unscheduled without times. Ties stay in stable order. |
-| R4 | Enter only a start date for a cookout. Add a timed stop, change the plan zone, edit the place, cancel removal, then remove it. | One day appears. Changing zone preserves the clock time. The edit survives cancel. Confirmed removal survives reload. No map or travel-specific fields are required. |
+| R4 | Enter only a start date for a cookout. Add a timed stop, edit the place, cancel removal, then remove it. | One day appears. The edit survives cancel. Confirmed removal survives reload. No map or travel-specific fields are required. |
 | R5 | Share the private weekend with Sam on a phone. Copy twice, including with clipboard access blocked. Forward to a signed-in nonowner. Maya edits the meeting point while Sam’s tab is hidden. Reopen it. | Both copies work without sign-in. Sam sees the update. The signed-in reader retains their own account. Reader responses contain no edit controls, owner account details, private ideas or other plans. |
 | R6 | Try schedule edits as Sam and as an unrelated signed-in reader. Substitute an item from a different plan. Lose the response to Replace link and retry. Try to revoke from a stale owner tab. Restart, then revoke the current link with a guest tab open. | No unauthorized write occurs. The old link and its existing session fail even after restart. The retry and stale tab leave the first replacement intact. After revocation, refresh clears the reader view. Unknown and revoked links reveal equally little. Owner access continues. |
-| R7 | Lose an item-create response after commit. Retry the same submission. Start two edits at one revision, save one, return to the other tab and submit the stale edit. Disconnect during refresh and reconnect. | One item exists and the retry reports success. Returning and submitting both preserve the draft and first commit. A network failure shows the last check. Recovery offers comparison before reapplying edits. |
+| R7 | Lose an item-create response after commit. Retry the same submission. Start two edits at one revision, save one, return to the other tab and submit the stale edit. Disconnect during refresh and reconnect. | One item exists and the retry reports success. Returning and submitting both preserve the draft and first commit. A network failure marks the page as potentially out of date. Recovery offers comparison before reapplying edits. |
 | R8 | Delete a shared plan after canceling once. Restart the service and reopen the owner and reader URLs. | Cancel preserves the plan. Confirmed deletion removes the plan, dependent data and guest access. Other plans remain intact. |
 | R9 | With suggestions off, attempt to submit directly. Enable them. Jin sends an idea, retries after a lost response, and Sam reloads the plan. | Disabled submission fails. Maya receives exactly one private idea. Sam sees the same schedule and cannot read Jin’s message. |
 | R10 | Start with two open ideas. Maya dismisses one and opens the other as a draft. Cancel, then edit and try to adopt the same idea concurrently from two tabs. | Dismissal has no itinerary effect. Cancel keeps the idea. Exactly one reviewed item is published without sender metadata. |

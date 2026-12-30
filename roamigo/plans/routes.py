@@ -9,7 +9,7 @@ from roamigo.accounts.auth import Owner
 from roamigo.db import DB
 from roamigo.ui import render
 
-from .forms import ZONES, FormData, ItemInput, PlanInput, field_errors
+from .forms import FormData, ItemInput, PlanInput, field_errors
 from .models import Item, Plan
 from .service import (
     CalendarError,
@@ -77,7 +77,6 @@ def plan_form(
             conflict=conflict,
             stranded=stranded,
             date_range=date_range,
-            zones=ZONES,
         )
 
     if request.method == "GET":
@@ -88,8 +87,6 @@ def plan_form(
         draft = PlanInput.model_validate(values)
     except ValidationError as exc:
         return editor(field_errors(exc))
-    if plan and "zone" not in values:
-        draft.zone = plan.zone
     if date_error := draft.date_error():
         return editor({"end_date": date_error})
     draft.end_date = draft.end_date or draft.start_date
@@ -103,10 +100,7 @@ def plan_form(
         db.flush()
         receipt.plan_id = plan.id
     else:
-        try:
-            stranded = affected_items(db, plan, draft)
-        except CalendarError as exc:
-            return editor({"zone": str(exc)})
+        stranded = affected_items(db, plan, draft)
         date_range = f"{draft.start_date}/{draft.end_date}"
         if stranded and values.get("unschedule") != date_range:
             return editor(stranded=stranded, date_range=date_range)
@@ -155,7 +149,6 @@ def item_form(
             submission_id=values.get("submission_id") or uuid4(),
             plan=plan,
             item=item,
-            zones=ZONES,
             conflict=stale,
             errors=errors or {},
             values=values

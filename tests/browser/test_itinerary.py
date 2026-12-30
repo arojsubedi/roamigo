@@ -8,8 +8,6 @@ def test_mobile_day_change_and_unscheduling(owner_page: Page) -> None:
     page.get_by_text("Dates and shared note").click()
     page.get_by_label("Start date").fill("2027-04-10")
     page.get_by_label("End date").fill("2027-04-11")
-    page.locator(".zone-picker summary").click()
-    page.get_by_label("Time zone", exact=True).fill("America/Denver")
     page.get_by_role("button", name="Create plan").click()
     page.get_by_role("link", name="Sun, Apr 11").click()
     page.get_by_role("link", name="Add an item", exact=True).click()
@@ -60,9 +58,9 @@ def test_r7_network_retry_and_competing_editor(owner_page: Page) -> None:
     other.close()
 
     page.context.set_offline(True)
-    page.get_by_role("button", name="Refresh").click()
+    page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
     expect(page.get_by_role("status")).to_contain_text("out of date")
-    expect(page.get_by_text("Last checked", exact=False)).to_be_visible()
+    expect(page.get_by_role("button", name="Refresh")).to_have_count(0)
     page.context.set_offline(False)
     expect(page.get_by_role("status")).to_contain_text("The plan changed")
     expect(page.get_by_label("Name")).to_have_value("Picnic")
@@ -105,7 +103,7 @@ def test_r12_keyboard_and_long_titles_reflow(owner_page: Page) -> None:
     expect(page.get_by_label("Name", exact=True)).to_be_focused()
 
 
-def test_destination_time_and_viewer_day(owner_page: Page, browser: Browser) -> None:
+def test_clock_time_stays_the_same_across_viewers(owner_page: Page, browser: Browser) -> None:
     owner = browser.new_page(
         timezone_id="America/Los_Angeles", storage_state=owner_page.context.storage_state()
     )
@@ -114,7 +112,7 @@ def test_destination_time_and_viewer_day(owner_page: Page, browser: Browser) -> 
     expect(owner.get_by_label("Title")).to_have_value("Dinner with friends")
     owner.get_by_text("Dates and shared note").click()
     owner.get_by_label("Start date").fill("2027-04-10")
-    expect(owner.locator(".zone-picker summary")).to_contain_text("Los Angeles")
+    expect(owner.get_by_label("Time zone", exact=True)).to_have_count(0)
     owner.get_by_role("button", name="Create plan").click()
     owner.get_by_role("link", name="Add an item").click()
     expect(owner.get_by_label("Place or meeting point")).to_be_hidden()
@@ -133,10 +131,10 @@ def test_destination_time_and_viewer_day(owner_page: Page, browser: Browser) -> 
     )
     viewer.goto(owner.url)
     expect(viewer.locator("time")).to_have_text("23:30")
-    expect(viewer.locator(".viewer-time")).to_have_text("Apr 11, 01:30 your time")
+    expect(viewer.locator(".viewer-time")).to_have_count(0)
     expect(viewer.get_by_text("West patio")).to_be_visible()
     assert viewer.evaluate("document.documentElement.scrollWidth <= innerWidth")
     viewer.get_by_role("link", name="Edit plan").click()
-    expect(viewer.locator("#zone")).to_have_value("America/Los_Angeles")
+    expect(viewer.locator("#zone")).to_have_count(0)
     viewer.close()
     owner.close()

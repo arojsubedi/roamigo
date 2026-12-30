@@ -9,7 +9,7 @@ Each increment must run independently of later steps. The [specification](spec.m
 | Increment | Deliver | Verify |
 | --- | --- | --- |
 | 1. Private plan | Account creation, sign-in, recovery, My plans with starters, private profile, title-only creation and one unscheduled item | R1 and R13, cross-account denial, lost response on creation and restart with persisted data |
-| 2. Itinerary | Notes, dates, local times, day navigation, item changes, deletion and edit conflicts | R2–R4 and owner cases in R7–R8 and R12. Test midnight, daylight-saving gaps and failed range changes. |
+| 2. Itinerary | Notes, dates, local times, day navigation, item changes, deletion and edit conflicts | R2–R4 and owner cases in R7–R8 and R12. Test failed range changes and consistent times across viewers. |
 | 3. Shared reading | Issue, copy, replace and revoke links. Render the reader view and refresh it on return. | R5–R8 and R12 in separate owner and reader browsers. Check cache headers and redacted logs. |
 | 4. Optional suggestions | Per-link setting, private submission, owner review, adoption and dismissal | R9–R11. Race dismissal against adoption and revocation against submission. Check reader privacy with suggestions on and off. |
 
@@ -45,11 +45,11 @@ Compose pages in routes. Pass only authorized fields to templates. Keep simple r
 2. For new itinerary changes, compare the submitted revision with the locked plan. Return authorized comparison data on conflict. Advance the revision and edit timestamp only for plan or item changes.
 3. Use foreign keys and database constraints. Delete dependent records with their plan. Verify concurrent operations using separate database connections.
 
-**Calendar.** Store both inclusive dates or neither. Normalize a single start date to equal endpoints. Store local item dates, wall-clock times and stable creation order. Default to the device’s IANA zone only when no plan zone is saved. Use the plan zone for today and gap validation, UTC for system timestamps. Render an offset-bearing timestamp only for unambiguous times so the browser can add a viewer-local equivalent. Check affected items on date or zone changes. Clear dates and times on stranded items only within the confirmed range change.
+**Calendar.** Store inclusive dates, local item dates, clock times and stable creation order. Normalize one date to equal endpoints. Store system timestamps in UTC. Clear dates and times on stranded items within the confirmed range change.
 
 **Ideas.** Store the original optional date, text, optional display name and review state. Derive placement from the current range at read time. Revalidate the target day at submission. Lock the open idea before settling it. Commit adoption and item creation together. Dismissal changes only review state.
 
-**Refresh.** Recheck access on load, manual refresh, foreground and browser history restoration. Preserve active drafts on network errors or revision changes. Clear private views on confirmed access loss.
+**Refresh.** Recheck access on load, browser reload, foreground and browser history restoration. Preserve active drafts on network errors or revision changes. Clear private views on confirmed access loss.
 
 ## Verification and operation
 

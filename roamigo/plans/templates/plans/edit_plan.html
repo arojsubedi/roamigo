@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% from 'plans/fields.html' import field, date_span, zone_picker with context %}
+{% from 'plans/fields.html' import field, date_span with context %}
 {% set heading = 'Edit plan' if plan else 'New plan' %}
 {% block title %}{{ heading }}{% endblock %}
 {% block content %}
@@ -10,7 +10,7 @@
       <h2>The plan changed</h2>
       <p>Check what’s saved before reapplying your draft.</p>
       <h3>{{ plan.title }}</h3>
-      <p>{{ date_span(plan) or 'No dates' }} {{ plan.zone or '' }}</p>
+      <p>{{ date_span(plan) or 'No dates' }}</p>
       <p class="notes">{{ plan.note or 'No shared note' }}</p>
     </section>
   {% endif %}
@@ -23,7 +23,7 @@
       <input type="hidden" name="submission_id" value="{{ submission_id }}">
     {% endif %}
     {{ field('title', 'Title', values.title, length=200, required=True) }}
-    <details {% if plan or errors.get('start_date') or errors.get('end_date') or errors.get('zone') or errors.get('note') %}open{% endif %}>
+    <details {% if plan or errors.get('start_date') or errors.get('end_date') or errors.get('note') %}open{% endif %}>
       <summary>Dates and shared note</summary>
       <div class="stack">
         <div class="row">
@@ -31,7 +31,6 @@
           {{ field('end_date', 'End date', values.end_date, 'date') }}
         </div>
         <p class="muted">For one day, enter just a start date.</p>
-        {{ zone_picker('start_date') }}
         {{ field('note', 'Shared note', values.note, 'textarea', length=4000) }}
       </div>
     </details>

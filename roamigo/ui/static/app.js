@@ -29,7 +29,6 @@ function installSharing() {
 installSharing();
 
 const parse = async response => new DOMParser().parseFromString(await response.text(), "text/html");
-let lastChecked = new Date();
 let refreshing = false;
 let saving = false;
 
@@ -37,7 +36,6 @@ function showResponse(doc) {
   document.title = doc.title;
   // Keep the surrounding page and its event listeners during form validation.
   main.replaceChildren(...doc.querySelector("main").childNodes);
-  installRefresh();
   focusFeedback(true);
 }
 
@@ -87,7 +85,6 @@ async function refresh() {
     } else {
       const fresh = doc.querySelector("[data-refresh]");
       if (!fresh) throw Error();
-      enhanceItinerary(fresh);
       const changed = view.hasAttribute("data-sharing")
         ? view.dataset.sharing !== fresh.dataset.sharing
         : !view.isEqualNode(fresh);
@@ -102,32 +99,14 @@ async function refresh() {
         status.textContent = "";
       }
     }
-    lastChecked = new Date();
-    if (view?.hasAttribute("data-auto-refresh")) main.querySelector(".freshness").hidden = true;
   } catch {
     if (!status.isConnected) return;
-    main.querySelector(".freshness").hidden = false;
-    const time = lastChecked.toLocaleTimeString([], {hour: "numeric", minute: "2-digit"});
-    status.textContent = `Couldn’t refresh. This page may be out of date. Last checked at ${time}.`;
+    status.textContent = "This page may be out of date.";
   } finally {
     refreshing = false;
   }
 }
 
-function installRefresh() {
-  enhanceItinerary(main);
-  if (!main.querySelector("[data-refresh], [data-editor]")) return;
-  const footer = document.createElement("div");
-  footer.className = "freshness";
-  footer.hidden = Boolean(main.querySelector("[data-auto-refresh]"));
-  const button = document.createElement("button");
-  button.className = "text-button";
-  button.textContent = "Refresh";
-  button.onclick = refresh;
-  footer.append(button);
-  main.append(footer);
-}
-installRefresh();
 focusFeedback();
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden) refresh();

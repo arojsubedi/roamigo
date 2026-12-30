@@ -1,7 +1,6 @@
 from collections import defaultdict
-from datetime import date, datetime, time, timedelta
+from datetime import date, timedelta
 from typing import Any
-from zoneinfo import ZoneInfo
 
 from fastapi import Request, Response
 from sqlalchemy import Row, select
@@ -14,9 +13,6 @@ from .models import Item, Plan
 
 
 def selected_day(plan: Plan, day: str | None) -> date | None:
-    if day is None and plan.zone:
-        today = datetime.now(ZoneInfo(plan.zone)).date()
-        return today if plan.in_range(today) else None
     if day and day != "all":
         try:
             requested = date.fromisoformat(day)
@@ -25,14 +21,6 @@ def selected_day(plan: Plan, day: str | None) -> date | None:
         if plan.in_range(requested):
             return requested
     return None
-
-
-def instant(day: date, clock: time, zone: str) -> str | None:
-    local = datetime.combine(day, clock, tzinfo=ZoneInfo(zone))
-    # A repeated hour maps to two instants. Keep only the shared wall time in that case.
-    if local.utcoffset() != local.replace(fold=1).utcoffset():
-        return None
-    return local.isoformat()
 
 
 def render_plan(
@@ -66,7 +54,6 @@ def render_plan(
         days=days,
         selected=selected,
         agenda=agenda,
-        instant=instant,
         reader=reader,
         **extra,
     )

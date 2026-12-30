@@ -48,7 +48,7 @@ Use white for fields and overlays, `#897B6A` for control boundaries and `#DCD2C4
 - Use a 4 px grid. Allow 4–8 px within a label group, 12–16 px within a row, 24 px between groups and 32–40 px between sections. Use 16, 24 and 32 px page gutters on phones, tablets and desktops.
 - Keep a single reading order. Limit prose to 60–68 characters per line and the page to 1136 px. Place notes alongside the schedule only when the agenda retains 36 rem and notes have 16 rem. Use simple rows with a shared leading edge. Avoid nested cards.
 - Use 8–10 px corners on controls and 16 px on overlays. Reserve shadows for floating surfaces. Use consistent 20 px outline icons with accessible names. Aim for 44–48 px touch targets. Put frequent actions within thumb reach and separate destructive actions.
-- Use links for navigation and native buttons for actions. Label fields visibly, associate errors with inputs and make the full choice label tappable. Show unambiguous dates and the applicable time zone.
+- Use links for navigation and native buttons for actions. Label fields visibly, associate errors with inputs and make the full choice label tappable. Show unambiguous dates and the scheduled clock time.
 - Keep short choices near their trigger. On phones, use a sheet for short tasks and a full screen for long edits. Name dialogs, contain focus, support Escape and a visible close button, and restore focus on dismissal. Provide alternatives to gestures.
 - Keep control transitions to 120–160 ms and sheets to 180–240 ms. Respect reduced motion. Preserve scroll position during refresh.
 

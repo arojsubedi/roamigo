@@ -9,7 +9,7 @@
     <p>This will remove the item from {{ plan.title }}.</p>
   {% else %}
     <h1>Delete “{{ plan.title }}”?</h1>
-    <p>This will permanently delete the itinerary and all suggestions, and stop shared access.</p>
+    <p>This will permanently delete the itinerary and all questions, answers and suggestions, and stop shared access.</p>
   {% endif %}
   <form class="actions" method="post" data-save data-editor data-source="/plans/{{ plan.id }}">
     {{ csrf_input(request) }}

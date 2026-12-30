@@ -1,5 +1,4 @@
 from concurrent.futures import ThreadPoolExecutor
-from urllib.parse import urlsplit
 
 import pytest
 from bs4 import BeautifulSoup
@@ -12,14 +11,7 @@ from roamigo.plans.models import Item
 from roamigo.settings import Settings
 from roamigo.sharing.models import Share
 from roamigo.suggestions.models import Idea
-from tests.helpers import form
-
-
-def change(client: TestClient, plan: str, action: str) -> None:
-    url = plan + "/share"
-    assert (
-        client.post(url, data={**form(client.get(url), url), "action": action}).status_code == 303
-    )
+from tests.helpers import change, form, link
 
 
 @pytest.fixture
@@ -32,10 +24,7 @@ def shared(client: TestClient, guest: TestClient) -> tuple[str, str]:
     }
     plan = client.post("/plans/new", data=data).headers["location"]
     change(client, plan, "issue")
-    page = BeautifulSoup(client.get(plan + "/share").text, "html.parser")
-    field = page.select_one("#share-url")
-    assert field
-    reader = guest.get(urlsplit(str(field["value"])).path).headers["location"]
+    reader = guest.get(link(client, plan + "/share")).headers["location"]
     change(client, plan, "enable")
     return plan, reader
 
@@ -145,3 +134,28 @@ def test_deleted_plan_loses_link_and_private_ideas(
         assert restarted.get(reader).status_code == 404
         restarted.cookies.update(client.cookies)
         assert restarted.get(plan).status_code == 404
+
+
+def test_r14_adoption_checks_the_schedule(
+    shared: tuple[str, str], client: TestClient, guest: TestClient
+) -> None:
+    plan, reader = shared
+    add = plan + "/items/new"
+    slot = {"day": "2027-04-10", "start_time": "09:00", "end_time": "10:00"}
+    assert (
+        client.post(add, data=form(client.get(add)) | slot | {"name": "Trail"}).status_code == 303
+    )
+    send = reader + "/suggest"
+    assert guest.post(send, data=form(guest.get(send)) | {"message": "Brunch"}).status_code == 303
+    link = BeautifulSoup(client.get(plan).text, "html.parser").select_one('a[href*="/ideas/"]')
+    assert link
+    review = str(link["href"])
+    draft = form(client.get(review)) | slot | {"name": "Brunch", "start_time": "09:30"}
+    error = client.post(review, data=draft)
+    assert error.status_code == 422 and "Trail” (09:00–10:00)" in error.text
+    assert "Brunch" not in guest.get(reader).text
+    assert client.get(review).status_code == 200
+    assert (
+        client.post(review, data=draft | {"start_time": "10:00", "end_time": ""}).status_code == 303
+    )
+    assert "Brunch" in guest.get(reader).text

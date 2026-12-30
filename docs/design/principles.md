@@ -56,6 +56,6 @@ Use white for fields and overlays, `#897B6A` for control boundaries and `#DCD2C4
 
 Keep feedback near the affected control. Use an 8 px radius and 12–16 px inset for grouped messages. Announce brief confirmations such as “Link copied” once with a polite status. Keep important instructions available after dismissal. Reserve urgent alerts for problems requiring immediate attention.
 
-Show progress during a save. Confirm success only after acknowledgment. Preserve input on failure and offer a specific correction or retry. Identify stale content by its last successful check. Name the affected item and consequence before destructive actions.
+Show progress during a save. Confirm success only after acknowledgment. Preserve input on failure and offer a specific correction or retry. Warn when the plan may be stale without showing routine checks. Name the affected item and consequence before destructive actions.
 
 Meet [WCAG 2.2 AA](https://www.w3.org/TR/WCAG22/). Check contrast of at least 4.5:1 for normal text and 3:1 for large text and essential control cues. Test keyboard and screen reader use, visible focus, 320 CSS px reflow, 200% text, long labels, touch, reduced motion and missing fonts on mobile and desktop.

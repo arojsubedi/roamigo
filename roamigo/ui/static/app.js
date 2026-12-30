@@ -28,7 +28,30 @@ function installSharing() {
 
 installSharing();
 
-const parse = async response => new DOMParser().parseFromString(await response.text(), "text/html");
+function localizeInstants(root) {
+  if (!window.Intl?.DateTimeFormat) return;
+  for (const node of root.querySelectorAll("time[data-instant]")) {
+    node.textContent = new Date(node.dateTime).toLocaleString(undefined, {
+      dateStyle: "medium", timeStyle: "short",
+    });
+  }
+}
+
+localizeInstants(main);
+
+// Submission confirmations belong to this visit, not later reloads or tab checks.
+if (main.querySelector("article [role=status]")) {
+  const url = new URL(location.href);
+  url.searchParams.delete("asked");
+  url.searchParams.delete("sent");
+  history.replaceState(history.state, "", url);
+}
+
+async function parse(response) {
+  const doc = new DOMParser().parseFromString(await response.text(), "text/html");
+  localizeInstants(doc);
+  return doc;
+}
 let refreshing = false;
 let saving = false;
 
@@ -80,7 +103,7 @@ async function refresh() {
     }
     if (editor) {
       const revision = doc.querySelector("[data-revision]")?.dataset.revision;
-      status.textContent = revision && revision !== editor.elements.revision?.value
+      status.textContent = editor.elements?.revision && revision && revision !== editor.elements.revision.value
         ? "The plan changed. Save to compare with your draft before applying changes." : "";
     } else {
       const fresh = doc.querySelector("[data-refresh]");

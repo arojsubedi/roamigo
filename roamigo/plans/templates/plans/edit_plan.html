@@ -37,7 +37,7 @@
     {% if stranded %}
       <section class="notice" role="alert">
         <h2>These items fall outside the new dates</h2>
-        <ul>{% for item in stranded %}<li>{{ item.name }} · {{ item.day }}{% if item.start_time %} at {{ item.start_time.strftime('%H:%M') }}{% endif %}</li>{% endfor %}</ul>
+        <ul>{% for item in stranded %}<li>{{ item.name }} · {{ item.day }}{% if item.start_time %} at {{ item.hours }}{% endif %}</li>{% endfor %}</ul>
         <p>Saving will move them to Unscheduled and clear their times.</p>
         <input type="hidden" name="unschedule" value="{{ date_range }}">
       </section>

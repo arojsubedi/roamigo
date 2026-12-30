@@ -20,6 +20,7 @@ from roamigo.accounts.auth import check_csrf
 from roamigo.accounts.models import LIFETIME
 from roamigo.db import DB
 from roamigo.plans import routes as plans
+from roamigo.questions import routes as questions
 from roamigo.settings import Settings
 from roamigo.sharing import routes as sharing
 from roamigo.suggestions import routes as suggestions
@@ -56,7 +57,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app = FastAPI(lifespan=lifespan, openapi_url=None)
     app.state.settings = config
-    app.state.owner_ideas = suggestions.owner_ideas
+
     app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
 
     @app.get("/ready")
@@ -107,6 +108,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def unavailable(request: Request, exc: SQLAlchemyError) -> Response:
         return render(request, "error.html", 503, message=ERRORS[503], reader=True)
 
-    for module in (accounts, plans, sharing, suggestions):
+    for module in (accounts, plans, sharing, suggestions, questions):
         app.include_router(module.router, dependencies=[Depends(check_csrf)])
     return app

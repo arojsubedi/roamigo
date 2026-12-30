@@ -11,7 +11,7 @@
       <p>Check what’s saved before reapplying your draft.</p>
       {% if item %}
         <h3>{{ item.name }}</h3>
-        <p>{{ item.day or 'Unscheduled' }}{% if item.start_time %} · {{ item.start_time.strftime('%H:%M') }}{% endif %}</p>
+        <p>{{ item.day or 'Unscheduled' }}{% if item.start_time %} · {{ item.hours }}{% endif %}</p>
         <p>{{ item.place }}</p>
         <p class="notes">{{ item.details }}</p>
       {% else %}

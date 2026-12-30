@@ -1,17 +1,8 @@
-from urllib.parse import urlsplit
-
-from bs4 import BeautifulSoup
 from fastapi.testclient import TestClient
 
 from roamigo.main import create_app
 from roamigo.settings import Settings
-from tests.helpers import form
-
-
-def link(client: TestClient, path: str) -> str:
-    field = BeautifulSoup(client.get(path).text, "html.parser").select_one("#share-url")
-    assert field
-    return urlsplit(str(field["value"])).path
+from tests.helpers import form, link
 
 
 def test_link_lifecycle(

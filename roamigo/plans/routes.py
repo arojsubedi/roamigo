@@ -7,6 +7,8 @@ from sqlalchemy import select
 
 from roamigo.accounts.auth import Owner
 from roamigo.db import DB
+from roamigo.questions.views import owner_questions
+from roamigo.suggestions.routes import owner_ideas
 from roamigo.ui import render
 
 from .forms import FormData, ItemInput, PlanInput, field_errors
@@ -44,7 +46,10 @@ def new_plan(request: Request, db: DB, owner: Owner, values: FormData) -> Respon
 
 @router.get("/{plan_id}")
 def detail(request: Request, db: DB, owner: Owner, plan_id: int) -> Response:
-    return render_plan(request, db, owned_plan(db, owner.id, plan_id))
+    plan = owned_plan(db, owner.id, plan_id)
+    return render_plan(
+        request, db, plan, ideas=owner_ideas(db, plan), **owner_questions(db, plan_id)
+    )
 
 
 @router.get("/{plan_id}/edit")
@@ -106,7 +111,7 @@ def plan_form(
             return editor(stranded=stranded, date_range=date_range)
         for item in stranded:
             item.day = None
-            item.start_time = None
+            item.start_time = item.end_time = None
         for field, value in draft.model_dump().items():
             setattr(plan, field, value)
         plan.touch()
@@ -175,7 +180,7 @@ def item_form(
         if item is None:
             add_item(db, plan, draft)
         else:
-            save_item(plan, item, draft)
+            save_item(db, plan, item, draft)
     except CalendarError as exc:
         return editor({exc.field: str(exc)})
     destination = f"/plans/{plan.id}?day={draft.day or 'all'}"

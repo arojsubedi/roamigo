@@ -80,14 +80,38 @@ def affected_items(db: Session, plan: Plan, draft: PlanInput) -> list[Item]:
     return stranded
 
 
-def save_item(plan: Plan, item: Item, draft: ItemInput) -> None:
+def check_times(db: Session, plan: Plan, item: Item, draft: ItemInput) -> None:
+    start, end = draft.start_time, draft.end_time
+    if end and not start:
+        raise CalendarError("start_time", "Choose a start time before adding an end time.")
+    if start is None:
+        return
+    if end and end <= start:
+        raise CalendarError("end_time", "Choose a later end time on the same day.")
+
+    # The caller holds the plan lock through commit, including on suggestion adoption.
+    # Equal starts collide. Otherwise the earlier stop must extend past the later start.
+    overlap = (Item.start_time == start) | ((Item.start_time < start) & (Item.end_time > start))
+    if end:
+        overlap |= (Item.start_time > start) & (Item.start_time < end)
+    query = select(Item).where(Item.plan_id == plan.id, Item.day == draft.day, overlap)
+    if item.id is not None:
+        query = query.where(Item.id != item.id)
+    other = db.scalar(query.order_by(Item.start_time, Item.id).limit(1))
+    if other:
+        field = "end_time" if other.start_time and start < other.start_time else "start_time"
+        raise CalendarError(field, f"Overlaps “{other.name}” ({other.hours}). Choose another time.")
+
+
+def save_item(db: Session, plan: Plan, item: Item, draft: ItemInput) -> None:
     if draft.day is not None:
         if not plan.in_range(draft.day):
             raise CalendarError("day", "Choose a date within the plan.")
-    elif draft.start_time is not None:
+    elif draft.start_time is not None or draft.end_time is not None:
         if item.day is None:
             raise CalendarError("start_time", "Choose a date before adding a time.")
-        draft.start_time = None
+        draft.start_time = draft.end_time = None
+    check_times(db, plan, item, draft)
     for field, value in draft.model_dump().items():
         setattr(item, field, value)
     plan.touch()
@@ -95,6 +119,6 @@ def save_item(plan: Plan, item: Item, draft: ItemInput) -> None:
 
 def add_item(db: Session, plan: Plan, draft: ItemInput) -> Item:
     item = Item(plan_id=plan.id)
-    save_item(plan, item, draft)
+    save_item(db, plan, item, draft)
     db.add(item)
     return item

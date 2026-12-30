@@ -23,7 +23,6 @@ class Plan(Base):
     note: Mapped[str] = mapped_column(String(4000))
     start_date: Mapped[date | None]
     end_date: Mapped[date | None]
-    zone: Mapped[str | None] = mapped_column(String(100))
     revision: Mapped[int] = mapped_column(default=1)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(UTC)
@@ -45,6 +44,10 @@ class Item(Base):
     __tablename__ = "items"
     __table_args__ = (
         CheckConstraint("start_time IS NULL OR day IS NOT NULL", name="time_requires_day"),
+        CheckConstraint(
+            "end_time IS NULL OR (start_time IS NOT NULL AND end_time > start_time)",
+            name="ordered_item_times",
+        ),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -54,6 +57,14 @@ class Item(Base):
     details: Mapped[str] = mapped_column(String(4000))
     day: Mapped[date | None]
     start_time: Mapped[time | None]
+    end_time: Mapped[time | None]
+
+    @property
+    def hours(self) -> str:
+        if not self.start_time:
+            return ""
+        start = self.start_time.strftime("%H:%M")
+        return f"{start}–{self.end_time:%H:%M}" if self.end_time else start
 
 
 class Creation(Base):

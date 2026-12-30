@@ -16,7 +16,6 @@ WEEKEND = {
     "title": "Weekend by the lake",
     "start_date": SAT,
     "end_date": SUN,
-    "zone": "America/Denver",
 }
 
 
@@ -69,7 +68,14 @@ def test_r2_agenda_order(client: TestClient) -> None:
 def test_r3_range_change_is_atomic(client: TestClient, db: Session) -> None:
     plan = submit(client, "/plans/new", **WEEKEND)
     for name in ["First", "Second"]:
-        submit(client, plan + "/items/new", name=name, day=SUN, start_time="10:00")
+        submit(
+            client,
+            plan + "/items/new",
+            name=name,
+            day=SUN,
+            start_time="10:00" if name == "First" else "11:00",
+            end_time="10:45" if name == "First" else "",
+        )
     html = client.get(plan + "?day=all").text
     assert html.index("First") < html.index("Second")
     edit = plan + "/edit"
@@ -94,17 +100,13 @@ def test_r3_range_change_is_atomic(client: TestClient, db: Session) -> None:
     assert client.post(edit, data=confirmed).status_code == 303
     rows = db.scalars(select(Item).where(Item.plan_id == int(plan.split("/")[-1]))).all()
     assert len(rows) == 2
-    assert all(row.day is None and row.start_time is None for row in rows)
+    assert all(row.day is None and row.start_time is None and row.end_time is None for row in rows)
 
 
-def test_r4_clock_time_and_removal(client: TestClient, db: Session) -> None:
+def test_r4_clock_time_and_removal(client: TestClient) -> None:
     day = "2027-03-14"
     values = {"title": "Cookout", "start_date": day}
     plan = submit(client, "/plans/new", **values)
-    legacy = db.get(Plan, int(plan.rsplit("/", 1)[1]))
-    assert legacy is not None
-    legacy.zone = "America/Denver"
-    db.commit()
     agenda = client.get(plan).text
     assert "All days" not in agenda and "Denver" not in agenda
     add = plan + "/items/new"
@@ -187,3 +189,53 @@ def test_only_known_starters_prefill_without_creating_plans(client: TestClient) 
         field = page.select_one("#title")
         assert field and field["value"] == title
     assert "What are you planning?" in client.get("/plans").text
+
+
+def test_r14_ranges_points_and_edits(client: TestClient) -> None:
+    plan = submit(client, "/plans/new", **WEEKEND)
+    add = plan + "/items/new"
+    submit(client, add, name="Geysers", day=SAT, start_time="09:00", end_time="10:00")
+    base = form(client.get(add)) | {"name": "Bus", "day": SAT}
+    for start, end in [("", "10:00"), ("10:00", "10:00"), ("11:00", "10:00"), ("10:00", "11:00Z")]:
+        assert (
+            client.post(add, data=base | {"start_time": start, "end_time": end}).status_code == 422
+        )
+    for start, end in [
+        ("09:00", ""),
+        ("09:30", ""),
+        ("09:30", "10:00"),
+        ("08:00", "09:01"),
+        ("08:00", "10:30"),
+    ]:
+        error = client.post(add, data=base | {"start_time": start, "end_time": end})
+        assert error.status_code == 422
+        assert "Geysers” (09:00–10:00)" in error.text
+        assert "Bus" not in client.get(plan).text
+    submit(client, add, name="Breakfast", day=SAT, start_time="08:00", end_time="09:00")
+    submit(client, add, name="Bus", day=SAT, start_time="10:00")
+    submit(client, add, name="Later", day=SAT, start_time="10:01")
+    submit(client, add, name="Walk", day=SAT)
+    submit(client, add, name="Walk", day=SUN, start_time="09:30")
+    edit = item_path(client, plan, "Geysers")
+    draft = form(client.get(edit)) | {"name": "Geysers", "day": SAT, "start_time": "09:15"}
+    error = client.post(edit, data=draft | {"end_time": "10:01"})
+    assert error.status_code == 422 and "Bus” (10:00)" in error.text
+    assert client.post(edit, data=draft | {"end_time": "10:00"}).status_code == 303
+    assert "09:15" in client.get(plan).text
+
+
+def test_r14_concurrent_stops_recheck_after_stale_retry(client: TestClient) -> None:
+    plan = submit(client, "/plans/new", **WEEKEND)
+    add = plan + "/items/new"
+    drafts = [
+        form(client.get(add)) | {"name": name, "day": SAT, "start_time": start, "end_time": "10:00"}
+        for name, start in (("Walk", "09:00"), ("Train", "09:30"))
+    ]
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(lambda draft: client.post(add, data=draft), drafts))
+    assert sorted(response.status_code for response in results) == [303, 409]
+    for response, draft in zip(results, drafts, strict=True):
+        if response.status_code == 409:
+            retry = client.post(add, data=draft | form(response))
+            assert retry.status_code == 422 and "Overlaps" in retry.text
+    assert client.get(plan).text.count('class="item"') == 1

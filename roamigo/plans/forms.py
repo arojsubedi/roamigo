@@ -18,7 +18,12 @@ def field_errors(exc: ValidationError) -> dict[str, str]:
         field = str(error["loc"][0]) if error["loc"] else "form"
         message = error["msg"].removeprefix("Value error, ")
         if error["type"] in {"missing", "string_too_short"}:
-            message = "Enter a title." if field == "title" else "Enter a name."
+            message = {
+                "title": "Enter a title.",
+                "message": "Enter a question.",
+                "topic": "Enter a public question.",
+                "answer": "Enter an answer.",
+            }.get(field, "Enter a name.")
         elif error["type"] == "string_too_long":
             message = f"Use at most {error['ctx']['max_length']} characters."
         elif error["type"].startswith("date"):
@@ -73,8 +78,9 @@ class ItemInput(Fields):
     details: str = Field(default="", max_length=4000)
     day: date | None = None
     start_time: time | None = None
+    end_time: time | None = None
 
-    @field_validator("start_time", mode="before")
+    @field_validator("start_time", "end_time", mode="before")
     @classmethod
     def validate_time(cls, value: object) -> object:
         if not isinstance(value, str):

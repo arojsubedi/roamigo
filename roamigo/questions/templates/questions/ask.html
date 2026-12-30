@@ -1,0 +1,26 @@
+{% extends 'base.html' %}
+{% from 'plans/fields.html' import field with context %}
+{% block title %}Ask a question · {{ title }}{% endblock %}
+{% block content %}
+<section class="narrow stack" data-editor data-source="/read/{{ plan_id }}">
+  <p class="eyebrow">{{ title }}</p>
+  <h1>Ask a question</h1>
+  {% if closed %}
+    <p class="notice" role="alert">Questions are closed. Nothing was sent.</p>
+    <p class="notes">{{ values.get('message', '') }}</p>
+    <a href="/read/{{ plan_id }}">Back to plan</a>
+  {% else %}
+    <p>Only the organizer receives your message. They can share an answer in their own words here on the plan.</p>
+    <form method="post" class="stack" data-save>
+      {{ csrf_input(request) }}
+      <input type="hidden" name="generation" value="{{ generation }}">
+      <input type="hidden" name="submission_id" value="{{ values.submission_id }}">
+      {{ field('message', 'Your question', values.get('message'), 'textarea', length=500, required=True, hint='Leave out names and personal details.') }}
+      <div class="actions">
+        <button class="button">Send question</button>
+        <a href="/read/{{ plan_id }}">Cancel</a>
+      </div>
+    </form>
+  {% endif %}
+</section>
+{% endblock %}

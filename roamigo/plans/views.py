@@ -35,7 +35,9 @@ def render_plan(
     selected = selected_day(plan, request.query_params.get("day"))
     agenda: dict[date | None, list[Row[Any]]] = defaultdict(list)
     for item in db.execute(
-        select(Item.id, Item.name, Item.place, Item.details, Item.day, Item.start_time)
+        select(
+            Item.id, Item.name, Item.place, Item.details, Item.day, Item.start_time, Item.end_time
+        )
         .where(Item.plan_id == plan.id)
         .order_by(Item.day.nulls_last(), Item.start_time.nulls_last(), Item.id)
     ):
@@ -45,8 +47,6 @@ def render_plan(
     public_plan["id"] = plan.id
     if not reader:
         public_plan["revision"] = plan.revision
-        if hasattr(request.app.state, "owner_ideas"):
-            extra["ideas"] = request.app.state.owner_ideas(db, plan)
     return render(
         request,
         "plans/detail.html",

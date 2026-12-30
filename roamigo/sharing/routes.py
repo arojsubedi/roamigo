@@ -9,6 +9,7 @@ from roamigo.accounts.auth import Owner, limit
 from roamigo.db import DB
 from roamigo.plans.service import owned_plan
 from roamigo.plans.views import render_plan
+from roamigo.questions.views import public_answers
 from roamigo.sharing.access import exchange, link, reader_plan
 from roamigo.sharing.models import Share, ShareChange
 from roamigo.ui import render
@@ -19,7 +20,9 @@ router = APIRouter()
 class Change(BaseModel):
     submission_id: UUID
     generation: int
-    action: Literal["issue", "replace", "revoke", "enable", "disable"]
+    action: Literal[
+        "issue", "replace", "revoke", "enable", "disable", "open_questions", "close_questions"
+    ]
 
 
 @router.get("/plans/{plan_id}/share")
@@ -56,10 +59,13 @@ def change(plan_id: int, owner: Owner, db: DB, change: Annotated[Change, Form()]
 
     if change.action in {"enable", "disable"}:
         share.suggestions = change.action == "enable"
+    elif change.action in {"open_questions", "close_questions"}:
+        share.questions = change.action == "open_questions"
     else:
         share.generation += 1
         share.active = change.action != "revoke"
         share.suggestions = False
+        share.questions = False
     db.add(ShareChange(plan_id=plan_id, **change.model_dump()))
     db.commit()
     return redirect
@@ -76,4 +82,12 @@ def enter(request: Request, db: DB, token: str) -> Response:
 @router.get("/read/{plan_id}")
 def read(request: Request, plan_id: int, db: DB) -> Response:
     plan, share = reader_plan(request, db, plan_id)
-    return render_plan(request, db, plan, reader=True, suggestions_enabled=share.suggestions)
+    return render_plan(
+        request,
+        db,
+        plan,
+        reader=True,
+        suggestions_enabled=share.suggestions,
+        questions_enabled=share.questions,
+        answers=public_answers(db, share),
+    )

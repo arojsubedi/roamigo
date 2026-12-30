@@ -1,0 +1,42 @@
+{% macro instant(value) -%}
+  <time data-instant datetime="{{ value.isoformat() }}">{{ value.strftime('%b %d, %Y · %H:%M %Z') }}</time>
+{%- endmacro %}
+{% if pending or answers or previous %}
+<section class="questions" id="questions">
+  <h2>Questions</h2>
+  {% for entry in pending %}
+    {% set url = '/plans/' ~ plan.id ~ '/questions/' ~ entry.id %}
+    <div class="question">
+      <p class="muted">Private · {{ instant(entry.submitted_at) }}</p>
+      <p class="notes">{{ entry.message }}</p>
+      <form method="post" action="{{ url }}" class="actions" data-save>
+        {{ csrf_input(request) }}
+        <a href="{{ url }}">Answer</a>
+        <button class="text-button" name="action" value="dismiss">Dismiss</button>
+      </form>
+    </div>
+  {% endfor %}
+  {% for entry in answers %}
+    <div class="question">
+      <h3>{{ entry.topic }}</h3>
+      <p class="notes">{{ entry.answer }}</p>
+      <p class="muted">Organizer · {{ instant(entry.answered_at) }}</p>
+      {% if not reader %}<a class="text-button" href="/plans/{{ plan.id }}/questions/{{ entry.id }}">Manage answer</a>{% endif %}
+    </div>
+  {% endfor %}
+  {% if questions_enabled %}
+    <a class="text-button" href="/read/{{ plan.id }}/ask">Ask a question</a>
+  {% endif %}
+  {% if previous %}
+    <details>
+      <summary>Previous links · Only you</summary>
+      {% for entry in previous %}
+        <div class="question">
+          <p class="notes">{{ entry.message }}</p>
+          {% if entry.answer %}<h3>{{ entry.topic }}</h3><p class="notes">{{ entry.answer }}</p>{% endif %}
+        </div>
+      {% endfor %}
+    </details>
+  {% endif %}
+</section>
+{% endif %}

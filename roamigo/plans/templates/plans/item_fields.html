@@ -1,12 +1,13 @@
 {% from 'plans/fields.html' import field with context %}
 {{ field('name', 'Name', values.name, length=200, required=True) }}
-{% if plan.start_date or values.day or values.start_time or errors.get('day') or errors.get('start_time') %}
+{% if plan.start_date or values.day or values.start_time or values.end_time or errors.get('end_time') or errors.get('day') or errors.get('start_time') %}
   <div class="time-context">
-    <div class="row">
-      {{ field('day', 'Date', values.day, 'date') }}
+    {{ field('day', 'Date', values.day, 'date') }}
+    <div class="row clock-fields">
       {{ field('start_time', 'Start time', values.start_time, 'time') }}
+      {{ field('end_time', 'End time (optional)', values.end_time, 'time') }}
     </div>
-    {% if item and item.start_time %}<p class="muted">Clearing the date also clears the time.</p>{% endif %}
+    {% if item and item.start_time %}<p class="muted">Clearing the date also clears any times.</p>{% endif %}
   </div>
 {% endif %}
 <details class="item-optional" {% if values.place or values.details or errors.get('place') or errors.get('details') %}open{% endif %}>

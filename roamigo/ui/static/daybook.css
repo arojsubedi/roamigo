@@ -237,3 +237,24 @@ summary { padding-block: 1rem; }
 @media (min-width: 48rem) {
   .first-plan { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 2.5rem; }
 }
+
+.time-context { display: grid; gap: 1rem; }
+.clock-fields { align-items: start; }
+.agenda { container-type: inline-size; }
+.time { flex: 0 0 6.75rem; }
+@container (max-width: 32rem) {
+  .time { flex-basis: 3.25rem; }
+  .range-end { display: block; color: var(--muted); font-size: .875rem; }
+}
+@container (max-width: 17rem) {
+  .item { display: grid; grid-template-columns: minmax(0, 1fr); gap: .25rem; }
+  .item a { justify-self: start; }
+  .range-end { display: inline; font-size: inherit; }
+}
+@media (max-width: 39.99rem) {
+  .reader-head { gap: .5rem; margin-bottom: 1.5rem; }
+}
+.setting p { margin-block: .5rem .75rem; }
+.questions { max-width: 47rem; margin-top: 2.5rem; scroll-margin-top: 1rem; }
+.question { padding-block: 1rem; border-bottom: 1px solid var(--rule); }
+.question .notes { margin-block: .375rem; }

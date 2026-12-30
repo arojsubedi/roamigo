@@ -82,11 +82,16 @@ def test_r12_keyboard_and_long_titles_reflow(owner_page: Page) -> None:
     page.get_by_label("Title").fill("湖での週末 " + "LongTitle" * 19)
     page.keyboard.press("Enter")
     expect(page.get_by_role("heading", level=1)).to_contain_text("湖での週末")
+    page.wait_for_load_state("load")
+    page.evaluate("document.fonts.ready")
     for width in (320, 390, 1366):
         page.set_viewport_size({"width": width, "height": 740})
         for size in ("100%", "200%"):
             page.evaluate("size => document.documentElement.style.fontSize = size", size)
-            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            scroll_width, viewport_width = page.evaluate(
+                "[document.documentElement.scrollWidth, innerWidth]"
+            )
+            assert scroll_width <= viewport_width, (width, size, scroll_width, viewport_width)
     page.get_by_role("link", name="Add an item").press("Enter")
     page.get_by_label("Name", exact=True).fill("   ")
     page.keyboard.press("Enter")

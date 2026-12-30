@@ -98,6 +98,12 @@ def test_r12_keyboard_and_long_titles_reflow(owner_page: Page) -> None:
     expect(page.get_by_role("alert")).to_have_text("Enter a name.")
     expect(page.get_by_label("Name", exact=True)).to_be_focused()
 
+    # The initial document must handle validation if submission bypasses the JS handler.
+    with page.expect_navigation():
+        page.get_by_label("Name", exact=True).evaluate("field => field.form.submit()")
+    expect(page.get_by_role("alert")).to_have_text("Enter a name.")
+    expect(page.get_by_label("Name", exact=True)).to_be_focused()
+
 
 def test_destination_time_and_viewer_day(owner_page: Page, browser: Browser) -> None:
     owner = browser.new_page(

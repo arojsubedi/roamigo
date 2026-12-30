@@ -37,12 +37,17 @@ function showResponse(doc) {
   document.title = doc.title;
   // Keep the surrounding page and its event listeners during form validation.
   main.replaceChildren(...doc.querySelector("main").childNodes);
-  const target = main.querySelector("[aria-invalid]") || main.querySelector("[role=alert]") || main.querySelector("h1");
-  if (target) {
-    if (!target.matches("input, textarea")) target.tabIndex = -1;
-    target.focus();
-  }
   installRefresh();
+  focusFeedback(true);
+}
+
+function focusFeedback(includeHeading = false) {
+  const target = main.querySelector('[aria-invalid="true"]') ||
+    main.querySelector("[role=alert]") ||
+    (includeHeading && main.querySelector("h1"));
+  if (!target) return;
+  if (!target.matches("input, textarea")) target.tabIndex = -1;
+  target.focus();
 }
 
 function clearPrivateView(response) {
@@ -123,6 +128,7 @@ function installRefresh() {
   main.append(footer);
 }
 installRefresh();
+focusFeedback();
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden) refresh();
 });

@@ -55,3 +55,28 @@ def test_link_lifecycle(
     assert guest.get(reader).status_code == 404
     assert guest.get(replacement).status_code == 404
     assert client.get(plan).status_code == 200
+
+
+def test_sharing_redirect_uses_only_local_plan_and_valid_day(client: TestClient) -> None:
+    plan = client.post(
+        "/plans/new",
+        data=form(client.get("/plans/new"))
+        | {"title": "New Year", "start_date": "2027-01-01", "end_date": "2027-01-03"},
+    ).headers["location"]
+    share = f"{plan}/share"
+    create = form(client.get(share)) | {"action": "issue"}
+    # The original submission and retries must each preserve only a valid itinerary day.
+    for day, suffix in (
+        ("2027-01-02", "?day=2027-01-02"),
+        ("all", ""),
+        ("2027-01-04", ""),
+        ("20270102", ""),
+        ("//example.invalid", ""),
+        ("2027-01-02&next=https://example.invalid", ""),
+        ("2027-01-02\r\nX-Unexpected: yes", ""),
+        ("2027-01-03", "?day=2027-01-03"),
+    ):
+        response = client.post(share, params={"day": day, "next": "//example.invalid"}, data=create)
+        assert response.status_code == 303
+        assert response.headers["location"] == share + suffix
+        assert "x-unexpected" not in response.headers

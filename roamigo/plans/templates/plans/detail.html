@@ -1,6 +1,13 @@
 {% extends 'base.html' %}
 {% from 'plans/fields.html' import date_span %}
+{% block back_link %}{% if not reader %}{{ back('/plans', 'My plans') }}{% endif %}{% endblock %}
 {% block title %}{{ plan.title }}{% endblock %}
+
+{% set day_query = '?day=' ~ selected if selected else '' %}
+{% macro plan_tool(path, name, label) -%}
+  <a class="icon-link" data-keep-day href="/plans/{{ plan.id }}/{{ path }}{{ day_query }}"
+     aria-label="{{ label }}" title="{{ label }}">{{ icon(name) }}</a>
+{%- endmacro %}
 
 {% macro entries(rows) %}
   {% for item in rows %}
@@ -14,7 +21,7 @@
         {% if item.details %}<p class="notes">{{ item.details }}</p>{% endif %}
       </div>
       {% if not reader %}
-        <a class="text-button" href="/plans/{{ plan.id }}/items/{{ item.id }}/edit">Edit<span class="sr-only"> {{ item.name }}</span></a>
+        {{ plan_tool('items/' ~ item.id ~ '/edit', 'edit', 'Edit ' ~ item.name) }}
       {% endif %}
     </div>
   {% endfor %}
@@ -36,10 +43,10 @@
       <h1>{{ plan.title }}</h1>
     </div>
     {% if not reader %}
-      <div class="actions">
-        <a class="button" data-add-item href="/plans/{{ plan.id }}/items/new{% if selected or days|length == 1 %}?day={{ selected or days[0] }}{% endif %}">Add an item</a>
-        <a class="button secondary" href="/plans/{{ plan.id }}/share">Share</a>
-        <a class="text-button" href="/plans/{{ plan.id }}/edit">Edit plan</a>
+      <div class="actions plan-actions">
+        <a class="button" data-keep-day href="/plans/{{ plan.id }}/items/new{% if selected or days|length == 1 %}?day={{ selected or days[0] }}{% endif %}">Add an item</a>
+        {{ plan_tool('share', 'share', 'Share') }}
+        {{ plan_tool('edit', 'edit', 'Edit plan') }}
         {% if pending or answers %}<a class="text-button" href="#questions">{{ 'New questions' if pending else 'Questions' }}</a>{% endif %}
       </div>
     {% elif answers %}
@@ -87,7 +94,7 @@
           {{ entries(agenda[None]) }}
         </section>
       {% elif not days %}
-        <p class="muted">{{ 'Nothing scheduled yet' if reader else 'Add an item now or set dates in Edit plan.' }}</p>
+        <p class="muted">{{ 'Nothing scheduled yet' if reader else 'Start with an item. You can add dates later.' }}</p>
       {% endif %}
       {% with day=None %}{% include 'suggestions/day.html' ignore missing %}{% endwith %}
     </div>

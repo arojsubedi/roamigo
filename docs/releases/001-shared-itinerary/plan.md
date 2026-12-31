@@ -13,6 +13,7 @@ Each increment must run independently of later steps. The [specification](spec.m
 | 3. Shared reading | Issue, copy, replace and revoke links. Render the reader view and refresh it on return. | R5–R8 and R12 in separate owner and reader browsers. Check cache headers and redacted logs. |
 | 4. Optional suggestions | Per-link setting, private submission, owner review, adoption and dismissal | R9–R11. Race dismissal against adoption and revocation against submission. Check reader privacy with suggestions on and off. |
 | 5. Questions | Private intake and organizer-written Q&A scoped to a link generation | R15–R16. Check stale answers, withdrawal and rotation. |
+| 6. Suggested changes | Let the owner apply a private idea to a scheduled or unscheduled item | R17–R18. Check retries, stale drafts, authorization and concurrent review. |
 
 ## Code organization
 
@@ -31,7 +32,7 @@ Create modules as their first use lands. Keep each feature’s router, input sch
 | `migrations/` | One Alembic revision history |
 | `tests/browser/` | Cross-session journeys |
 
-Compose pages in routes. Pass only authorized fields to templates. Keep simple reads local and extract functions for shared queries, policy checks and multi-record writes. Plans must work without sharing or suggestions. Use the same item creation rules for direct edits and adopted ideas.
+Compose pages in routes. Pass only authorized fields to templates. Keep simple reads local and extract functions for shared queries, policy checks and multi-record writes. Plans must work without sharing or suggestions. Use the same schedule validation for direct edits and adopted ideas.
 
 ## Request and data integrity
 
@@ -51,7 +52,7 @@ Compose pages in routes. Pass only authorized fields to templates. Keep simple r
 
 **Questions.** Scope submissions and public answers to the current grant generation. Read only the organizer-written fields for guests. Serialize publishing, dismissal and withdrawal under the same plan lock as link changes. Question activity never advances the itinerary revision. Check it before publishing so a stale answer can be reviewed.
 
-**Ideas.** Store the original optional date, text, optional display name and review state. Derive placement from the current range at read time. Revalidate the target day at submission. Lock the open idea before settling it. Commit adoption and item creation together. Dismissal changes only review state.
+**Ideas.** Store the original optional date, text, optional display name and review state. Derive placement from the current range at read time. Revalidate the target day at submission. Lock the open idea before settling it. Bind retries to the selected item and reviewed fields. Commit adoption and item creation or update together. Dismissal changes only review state.
 
 **Refresh.** Recheck access on load, browser reload, foreground and browser history restoration. Preserve active drafts on network errors or revision changes. Clear private views on confirmed access loss.
 

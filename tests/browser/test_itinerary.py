@@ -96,6 +96,18 @@ def test_mobile_day_change_and_unscheduling(owner_page: Page) -> None:
     page.get_by_role("button", name="Add item").click()
     expect(page.locator("time")).to_have_text("10:00")
 
+    sunday = page.get_by_role("link", name="Sun, Apr 11")
+    page.get_by_role("link", name="Edit Train").click()
+    page.get_by_role("link", name="Back to plan").click()
+    expect(sunday).to_have_attribute("aria-current", "page")
+    page.get_by_role("link", name="All days").click()
+    sunday.click()
+    page.get_by_role("link", name="Share").click()
+    page.get_by_role("button", name="Create link").click()
+    expect(page.get_by_label("Plan link")).to_be_visible()
+    page.get_by_role("link", name="Back to plan").click()
+    expect(sunday).to_have_attribute("aria-current", "page")
+
     page.get_by_role("link", name="Edit plan").click()
     page.get_by_label("End date").clear()
     page.get_by_role("button", name="Save changes").click()

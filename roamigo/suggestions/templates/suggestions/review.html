@@ -1,23 +1,53 @@
 {% extends "base.html" %}
+{% set review_url = '/plans/' ~ plan.id ~ '/ideas/' ~ idea.id %}
+{% block back_link %}{% if item %}{{ back(review_url, 'Back to review') }}{% else %}{{ back('/plans/' ~ plan.id) }}{% endif %}{% endblock %}
 {% block title %}Review idea · {{ plan.title }}{% endblock %}
-{% block content %}
-<section class="narrow stack">
-  <p class="eyebrow">{{ plan.title }}</p>
-  <h1>Review idea</h1>
-  <p class="notes">{{ idea.message }}</p>
-  <p class="muted">Only the item below will be added to the plan.</p>
-  {% if conflict %}
-    <p class="notice" role="alert">The plan changed. <a href="/plans/{{ plan.id }}?day=all" target="_blank" rel="noopener">Check the latest schedule in a new tab</a> before adding your item.</p>
-  {% endif %}
-  <form method="post" action="/plans/{{ plan.id }}/ideas/{{ idea.id }}" class="stack" data-save data-editor data-source="/plans/{{ plan.id }}">
+
+{% macro editor() %}
+  <form method="post" action="{{ review_url }}{% if item %}?item_id={{ item.id }}{% endif %}" class="stack" data-save data-editor data-source="/plans/{{ plan.id }}">
     {{ csrf_input(request) }}
-    <input type="hidden" name="submission_id" value="{{ values.submission_id }}">
+    <input type="hidden" name="submission_id" value="{{ submission_id }}">
     <input type="hidden" name="revision" value="{{ plan.revision }}">
+    {% include 'plans/item_conflict.html' %}
+    {% if errors.form %}<p class="error" role="alert">{{ errors.form }}</p>{% endif %}
     {% include 'plans/item_fields.html' %}
     <div class="actions">
-      <button class="button">Add to plan</button>
+      <button class="button">{{ 'Update item' if item else 'Add to plan' }}</button>
       <a href="/plans/{{ plan.id }}?day=all">Cancel</a>
     </div>
   </form>
+{% endmacro %}
+
+{% block content %}
+<section class="narrow stack">
+  <header>
+    <p class="eyebrow">{{ plan.title }}</p>
+    <h1>{{ 'Update an item' if item else 'Review idea' }}</h1>
+  </header>
+  <div class="private-idea">
+    <p class="muted">Private suggestion{% if idea.day %} · {{ idea.day.strftime('%b %d, %Y') }}{% endif %}</p>
+    <p class="notes">{{ idea.message }}</p>
+  </div>
+  {% if choices %}
+    <details{% if errors or conflict %} open{% endif %}>
+      <summary>Add a new item</summary>
+      {{ editor() }}
+    </details>
+    <section>
+      <h2>Update an existing item</h2>
+      <ul class="plan-list">
+        {% for choice in choices %}
+          <li>
+            <a class="row" href="{{ review_url }}?item_id={{ choice.id }}">
+              <span><span class="choice-name">{{ choice.name }}</span>{% if choice.place %}<br><span class="muted">{{ choice.place }}</span>{% endif %}</span>
+              <span class="muted">{{ choice.day.strftime('%b %d, %Y') if choice.day else 'Unscheduled' }}{% if choice.start_time %} · {{ choice.hours }}{% endif %}</span>
+            </a>
+          </li>
+        {% endfor %}
+      </ul>
+    </section>
+  {% else %}
+    {{ editor() }}
+  {% endif %}
 </section>
 {% endblock %}

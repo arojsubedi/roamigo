@@ -1,5 +1,6 @@
 {% extends 'base.html' %}
 {% from 'plans/fields.html' import field with context %}
+{% block back_link %}{{ back('/plans/' ~ plan.id ~ '#questions', 'Back to questions') }}{% endblock %}
 {% block title %}Review question · {{ plan.title }}{% endblock %}
 {% block content %}
 <section class="narrow stack">
@@ -17,7 +18,6 @@
         <p>{{ values.topic }}</p>
         <p class="notes">{{ values.answer }}</p>
       {% endif %}
-      <a href="/plans/{{ plan.id }}">Back to plan</a>
     </div>
   {% else %}
     <form class="stack" data-save data-editor data-source="/plans/{{ plan.id }}" method="post">

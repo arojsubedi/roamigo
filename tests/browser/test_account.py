@@ -47,6 +47,7 @@ def test_r1_recover_on_another_device_after_restart(browser: Browser, settings: 
         page.get_by_label("Name").fill("Picnic")
         page.get_by_role("button", name="Add item").click()
         expect(page.get_by_role("heading", name="Picnic")).to_be_visible()
+        page.get_by_label("Account menu").click()
         page.get_by_role("button", name="Sign out").click()
         expect(page.get_by_label("Email address")).to_be_visible()
         page.close()

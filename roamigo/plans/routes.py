@@ -22,7 +22,7 @@ from .service import (
     reserve_creation,
     save_item,
 )
-from .views import render_plan
+from .views import day_query, render_plan
 
 router = APIRouter(prefix="/plans")
 IDEAS = {"weekend": "Weekend away", "dinner": "Dinner with friends", "day-trip": "Day trip"}
@@ -74,6 +74,7 @@ def plan_form(
         return render(
             request,
             "plans/edit_plan.html",
+            day_query=day_query(request, plan) if plan else "",
             status_code=409 if conflict else 422 if errors else 200,
             submission_id=values.get("submission_id") or uuid4(),
             plan=plan,
@@ -115,7 +116,7 @@ def plan_form(
         for field, value in draft.model_dump().items():
             setattr(plan, field, value)
         plan.touch()
-    destination = f"/plans/{plan.id}"
+    destination = f"/plans/{plan.id}{day_query(request, plan)}"
     db.commit()
     return RedirectResponse(destination, 303)
 
@@ -137,7 +138,9 @@ def edit_item(
     if item is None:
         if request.method == "GET":
             raise HTTPException(404, "Item unavailable.")
-        return render(request, "plans/missing_item.html", status_code=404, plan=plan, values=values)
+        return render(
+            request, "plans/unavailable_draft.html", status_code=404, plan=plan, values=values
+        )
     return item_form(request, db, plan, values, item)
 
 
@@ -150,6 +153,7 @@ def item_form(
         return render(
             request,
             "plans/edit_item.html",
+            day_query=day_query(request, plan),
             status_code=409 if stale else 422 if errors else 200,
             submission_id=values.get("submission_id") or uuid4(),
             plan=plan,

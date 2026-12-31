@@ -30,7 +30,7 @@ def exchange(request: Request, db: Session, token: str) -> int:
     if not share or not share.active or share.generation != generation:
         raise HTTPException(404)
     request.state.session.data[f"share:{plan_id}"] = generation
-    return int(plan_id)
+    return share.plan_id
 
 
 def reader_plan(

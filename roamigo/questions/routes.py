@@ -65,6 +65,7 @@ def ask(request: Request, db: DB, plan_id: int, form: FormData) -> Response:
             raise HTTPException(422) from None
         return editor(422, errors)
 
+    redirect = RedirectResponse(f"/read/{plan.id}?asked=1", 303)
     receipt = db.scalar(
         select(Question).where(
             Question.plan_id == plan_id,
@@ -78,7 +79,7 @@ def ask(request: Request, db: DB, plan_id: int, form: FormData) -> Response:
     else:
         db.add(Question(plan_id=plan_id, generation=share.generation, **draft.model_dump()))
         db.commit()
-    return RedirectResponse(f"/read/{plan_id}?asked=1", 303)
+    return redirect
 
 
 @router.get("/plans/{plan_id}/questions/{question_id}")
@@ -116,7 +117,7 @@ def review(
     if not posting:
         return editor()
 
-    destination = RedirectResponse(f"/plans/{plan_id}#questions", 303)
+    destination = RedirectResponse(f"/plans/{plan.id}#questions", 303)
     action = form.get("action")
     if action == "publish":
         if not question.answered_at and form.get("revision") != str(plan.revision):

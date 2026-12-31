@@ -1,0 +1,15 @@
+{% extends 'base.html' %}
+{% set heading = 'Suggestion already reviewed' if reviewed else 'Item unavailable' %}
+{% block back_link %}{{ back('/plans/' ~ plan.id) }}{% endblock %}
+{% block title %}{{ heading }}{% endblock %}
+{% block content %}
+<section class="narrow stack" data-editor data-source="/plans/{{ plan.id }}">
+  <h1>{{ heading }}</h1>
+  <p role="alert">{% if reviewed %}Another review finished first.{% else %}This item is no longer in the plan.{% endif %} Your changes were not saved.</p>
+  <h2>Your draft</h2>
+  <p>{{ values.name }}</p>
+  <p>{{ values.day }} {{ values.start_time }} {{ values.end_time }}</p>
+  <p>{{ values.place }}</p>
+  <p class="notes">{{ values.details }}</p>
+</section>
+{% endblock %}

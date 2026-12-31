@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% block back_link %}{{ back('/plans', 'My plans') }}{% endblock %}
 {% block title %}Profile{% endblock %}
 {% block content %}
 <section class="stack narrow">
@@ -19,7 +20,6 @@
     </div>
     <div class="actions">
       <button class="button">Save changes</button>
-      <a href="/plans">Back to plans</a>
     </div>
     {% if saved %}<p role="status">Profile saved.</p>{% endif %}
   </form>

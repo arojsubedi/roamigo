@@ -1,4 +1,20 @@
 const main = document.querySelector("main");
+
+const account = document.querySelector(".account");
+if (account) {
+  function closeOutside(event) {
+    if (account.open && !account.contains(event.target)) account.open = false;
+  }
+  document.addEventListener("click", closeOutside);
+  document.addEventListener("focusin", closeOutside);
+  document.addEventListener("keydown", event => {
+    if (event.key === "Escape" && account.open) {
+      account.open = false;
+      account.querySelector("summary").focus();
+    }
+  });
+}
+
 function installSharing() {
   const shareURL = main.querySelector("#share-url");
   if (!shareURL) return;
@@ -50,12 +66,11 @@ function showItineraryDay(itinerary) {
     message.hidden = allDays;
   }
 
-  const addItem = itinerary.querySelector("[data-add-item]");
-  if (addItem) {
-    const url = new URL(addItem.getAttribute("href"), location.href);
+  for (const action of itinerary.querySelectorAll("[data-keep-day]")) {
+    const url = new URL(action.getAttribute("href"), location.href);
     if (allDays) url.searchParams.delete("day");
     else url.searchParams.set("day", day);
-    addItem.setAttribute("href", url.pathname + url.search);
+    action.setAttribute("href", url.pathname + url.search);
   }
 }
 
@@ -183,6 +198,7 @@ document.addEventListener("visibilitychange", () => {
 });
 window.addEventListener("pageshow", event => {
   if (event.persisted) {
+    if (account) account.open = false;
     saving = false;
     refresh();
   }

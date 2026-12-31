@@ -8,7 +8,7 @@ from pydantic import BaseModel
 from roamigo.accounts.auth import Owner, limit
 from roamigo.db import DB
 from roamigo.plans.service import owned_plan
-from roamigo.plans.views import render_plan
+from roamigo.plans.views import day_query, render_plan
 from roamigo.questions.views import public_answers
 from roamigo.sharing.access import exchange, link, reader_plan
 from roamigo.sharing.models import Share, ShareChange
@@ -32,6 +32,7 @@ def sharing(request: Request, plan_id: int, owner: Owner, db: DB) -> Response:
     return render(
         request,
         "sharing/manage.html",
+        day_query=day_query(request, plan),
         plan=plan,
         share=share,
         url=link(request, share) if share and share.active else None,
@@ -40,9 +41,11 @@ def sharing(request: Request, plan_id: int, owner: Owner, db: DB) -> Response:
 
 
 @router.post("/plans/{plan_id}/share")
-def change(plan_id: int, owner: Owner, db: DB, change: Annotated[Change, Form()]) -> Response:
-    owned_plan(db, owner.id, plan_id, lock=True)
-    redirect = RedirectResponse(f"/plans/{plan_id}/share", 303)
+def change(
+    request: Request, plan_id: int, owner: Owner, db: DB, change: Annotated[Change, Form()]
+) -> Response:
+    plan = owned_plan(db, owner.id, plan_id, lock=True)
+    redirect = RedirectResponse(f"/plans/{plan.id}/share{day_query(request, plan)}", 303)
     receipt = db.get(ShareChange, (plan_id, change.submission_id))
     if receipt:
         if receipt.action != change.action or receipt.generation != change.generation:

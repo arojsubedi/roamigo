@@ -1,3 +1,4 @@
+{% from 'navigation.html' import back, icon %}
 <!doctype html>
 <html lang="en">
 <head>
@@ -10,21 +11,29 @@
 <body>
   <a class="skip" href="#main">Skip to content</a>
   <header class="mast">
-    <a class="brand" href="{{ '/plans' if signed_in else '/' }}">
+    <a class="brand" aria-label="Roamigo" href="{{ '/plans' if signed_in else '/' }}">
       <svg aria-hidden="true" width="36" height="32" viewBox="0 0 36 32" fill="none">
         <circle cx="24" cy="9" r="6" fill="currentColor"/>
         <path d="M2 24C7 23 8 11 14 12S21 26 34 22M7 29C16 24 20 27 27 28" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
-      </svg>Roamigo
+      </svg><span>Roamigo</span>
     </a>
     {% if signed_in %}
-    <nav aria-label="Account">
-      <a href="/plans"{% if request.url.path == '/plans' %} aria-current="page"{% endif %}>My plans</a>
-      <a href="/profile"{% if request.url.path == '/profile' %} aria-current="page"{% endif %}>Profile</a>
-      <form method="post" action="/logout">{{ csrf_input(request) }}<button class="text-button">Sign out</button></form>
-    </nav>
+      <details class="account">
+        <summary aria-label="Account menu" title="Account menu">{{ icon('account') }}</summary>
+        <nav aria-label="Account">
+          <a href="/profile"{% if request.url.path == '/profile' %} aria-current="page"{% endif %}>
+            {{ icon('account') }} Profile
+          </a>
+          <form method="post" action="/logout">
+            {{ csrf_input(request) }}
+            <button>{{ icon('logout') }} Sign out</button>
+          </form>
+        </nav>
+      </details>
     {% endif %}
   </header>
   <main id="main" tabindex="-1">
+    {% block back_link %}{% endblock %}
     <div id="status" role="status"></div>
     {% block content %}{% endblock %}
   </main>

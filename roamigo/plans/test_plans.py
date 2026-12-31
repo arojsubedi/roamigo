@@ -28,7 +28,7 @@ def submit(client: TestClient, path: str, **values: str) -> str:
 def item_path(client: TestClient, path: str, name: str) -> str:
     page = BeautifulSoup(client.get(path + "?day=all").text, "html.parser")
     for link in page.select(".item a"):
-        if link.get_text(strip=True) == "Edit" + name:
+        if link.get("aria-label") == f"Edit {name}":
             return str(link["href"])
     raise AssertionError(name)
 

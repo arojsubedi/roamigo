@@ -1,6 +1,7 @@
 {% extends 'base.html' %}
 {% from 'plans/fields.html' import field, date_span with context %}
 {% set heading = 'Edit plan' if plan else 'New plan' %}
+{% block back_link %}{% if plan %}{{ back('/plans/' ~ plan.id ~ day_query) }}{% else %}{{ back('/plans', 'My plans') }}{% endif %}{% endblock %}
 {% block title %}{{ heading }}{% endblock %}
 {% block content %}
 <div class="narrow stack">
@@ -44,7 +45,7 @@
     {% endif %}
     <div class="actions">
       <button class="button">{{ 'Move items and save' if stranded else 'Reapply changes' if conflict else 'Save changes' if plan else 'Create plan' }}</button>
-      <a href="/plans{% if plan %}/{{ plan.id }}{% endif %}">{{ 'Discard draft' if conflict else 'Cancel' }}</a>
+      <a href="/plans{% if plan %}/{{ plan.id }}{{ day_query }}{% endif %}">{{ 'Discard draft' if conflict else 'Cancel' }}</a>
     </div>
   </form>
   {% if plan %}<a href="/plans/{{ plan.id }}/delete">Delete plan</a>{% endif %}

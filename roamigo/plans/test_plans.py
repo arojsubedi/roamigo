@@ -42,7 +42,10 @@ def test_private_creation_and_retry(client: TestClient, other_client: TestClient
     first = client.post(path, data=payload)
     plan = first.headers["location"]
     assert client.post(path, data=payload).headers["location"] == plan
-    assert client.post(path, data=payload | {"title": "different"}).status_code == 409
+    retry = client.post(path, data=payload | {"title": "different"})
+    assert retry.status_code == 409
+    assert "different" in retry.text and "&lt;script&gt;" in retry.text
+    assert f'href="{plan}"' in retry.text
     assert client.get("/plans").text.count("休日") == 1
     assert "&lt;script&gt;" in client.get(plan).text
     assert "休日" not in other_client.get("/plans").text

@@ -14,6 +14,7 @@ Each increment must run independently of later steps. The [specification](spec.m
 | 4. Optional suggestions | Per-link setting, private submission, owner review, adoption and dismissal | R9–R11. Race dismissal against adoption and revocation against submission. Check reader privacy with suggestions on and off. |
 | 5. Questions | Private intake and organizer-written Q&A scoped to a link generation | R15–R16. Check stale answers, withdrawal and rotation. |
 | 6. Suggested changes | Let the owner apply a private idea to a scheduled or unscheduled item | R17–R18. Check retries, stale drafts, authorization and concurrent review. |
+| 7. Recover corrected drafts | Preserve a correction when a retry conflicts with a committed submission | Extend R7, R9, R12, R15 and R17–R18 with lost responses before and after commit, changed retries, private corrections, revoked access and no-script submissions. |
 
 ## Code organization
 

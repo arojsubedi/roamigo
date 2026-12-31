@@ -128,3 +128,31 @@ def test_r15_teacher_controls_publication(owner_page: Page, browser: Browser) ->
     student.reload()
     expect(student.get_by_text("Outside the library.")).to_have_count(0)
     student.close()
+
+
+def test_question_correction_without_scripts(owner_page: Page, browser: Browser) -> None:
+    owner = owner_page
+    owner.get_by_role("link", name="New plan").click()
+    owner.get_by_label("Title").fill("School trip")
+    owner.get_by_role("button", name="Create plan").click()
+    owner.get_by_role("link", name="Share").click()
+    owner.get_by_role("button", name="Create link").click()
+    owner.get_by_role("button", name="Allow questions").click()
+    expect(owner.get_by_role("button", name="Close questions")).to_be_visible()
+    guest = browser.new_page(java_script_enabled=False)
+    guest.goto(owner.get_by_label("Plan link").input_value())
+    guest.get_by_role("link", name="Ask a question").click()
+    question = guest.get_by_label("Your question")
+    question.fill("Bus stop?")
+    # Simulate a committed submission whose response never reached the form.
+    data = guest.locator("main form").evaluate("form => Object.fromEntries(new FormData(form))")
+    assert guest.request.post(guest.url, form=data, max_redirects=0).status == 303
+    question.fill("Which gate?")
+    guest.get_by_role("button", name="Send question").click()
+    expect(guest.get_by_text("Which gate?")).to_be_visible()
+    expect(guest.get_by_text("Bus stop?")).to_have_count(0)
+    expect(guest.get_by_role("link", name="Open plan in new tab")).to_be_visible()
+    guest.close()
+    owner.get_by_role("link", name="Back to plan").click()
+    expect(owner.get_by_text("Bus stop?")).to_have_count(1)
+    expect(owner.get_by_text("Which gate?")).to_have_count(0)

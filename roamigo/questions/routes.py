@@ -12,7 +12,7 @@ from roamigo.plans.forms import Fields, FormData, field_errors
 from roamigo.plans.service import owned_plan
 from roamigo.sharing.access import reader_plan
 from roamigo.sharing.models import Share
-from roamigo.ui import render
+from roamigo.ui import recover_draft, render
 
 from .models import Question
 
@@ -75,7 +75,7 @@ def ask(request: Request, db: DB, plan_id: int, form: FormData) -> Response:
     )
     if receipt:
         if receipt.message != draft.message:
-            return editor(409, {"message": "This form was already sent. Start a new question."})
+            return recover_draft(request, plan.id, {"Question": draft.message}, reader=True)
     else:
         db.add(Question(plan_id=plan_id, generation=share.generation, **draft.model_dump()))
         db.commit()

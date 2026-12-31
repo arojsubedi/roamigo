@@ -54,7 +54,7 @@ Keep an idea under its original day whenever that date is in range. Otherwise sh
 Follow the [Daybook principles](../../design/principles.md). Keep time, place and meeting instructions visible on phones and desktops. An empty day shows one relevant owner action or “Nothing scheduled yet” for readers.
 
 - Fetch current data on open and on return to a tab. Show a short stale-state message on a network failure. Use ordinary browser reload for manual refresh.
-- Preserve unsaved input during refresh or failed saves. Distinguish an unknown outcome from a confirmed failure. Support retry without duplicating the operation.
+- Preserve unsaved input during refresh or failed saves. Distinguish an unknown outcome from a confirmed failure. Support retry without duplicating the operation. If a plan, item, reviewed suggestion, private idea or question was already submitted and a retry changes its contents, reject the second write. Show the correction only to the authorized submitter, with a way to copy it and open the current plan separately. Access loss takes precedence.
 - If another edit won, show the saved version alongside the draft. Let the owner reapply or discard changes. Never silently overwrite newer edits or restore a deleted item.
 - Clear private content on confirmed access loss. Offer sign-in for an expired owner session or the unavailable message for a revoked link.
 

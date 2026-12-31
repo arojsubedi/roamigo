@@ -22,6 +22,11 @@ def find_item(db: Session, plan: Plan, item_id: int) -> Item | None:
     return db.scalar(select(Item).where(Item.plan_id == plan.id, Item.id == item_id))
 
 
+class ChangedSubmission(Exception):
+    def __init__(self, plan_id: int):
+        self.plan_id = plan_id
+
+
 def reserve_creation(
     db: Session,
     owner_id: int,
@@ -60,8 +65,10 @@ def reserve_creation(
     if receipt:
         return receipt, False
     prior = db.get(Creation, (owner_id, operation, submission_id))
-    if prior is None or prior.plan_id is None or prior.digest != digest:
+    if prior is None or prior.plan_id is None:
         raise HTTPException(409, "This form was already used. Open a new form to make changes.")
+    if prior.digest != digest:
+        raise ChangedSubmission(prior.plan_id)
     return prior, True
 
 

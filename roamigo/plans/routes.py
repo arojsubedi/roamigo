@@ -9,12 +9,13 @@ from roamigo.accounts.auth import Owner
 from roamigo.db import DB
 from roamigo.questions.views import owner_questions
 from roamigo.suggestions.routes import owner_ideas
-from roamigo.ui import render
+from roamigo.ui import recover_draft, render
 
 from .forms import FormData, ItemInput, PlanInput, field_errors
 from .models import Item, Plan
 from .service import (
     CalendarError,
+    ChangedSubmission,
     add_item,
     affected_items,
     find_item,
@@ -22,7 +23,7 @@ from .service import (
     reserve_creation,
     save_item,
 )
-from .views import day_query, render_plan
+from .views import day_query, recover_item, render_plan
 
 router = APIRouter(prefix="/plans")
 IDEAS = {"weekend": "Weekend away", "dinner": "Dinner with friends", "day-trip": "Day trip"}
@@ -98,7 +99,20 @@ def plan_form(
     draft.end_date = draft.end_date or draft.start_date
 
     if plan is None:
-        receipt, replay = reserve_creation(db, owner_id, values.get("submission_id", ""), draft)
+        try:
+            receipt, replay = reserve_creation(db, owner_id, values.get("submission_id", ""), draft)
+        except ChangedSubmission as used:
+            saved = owned_plan(db, owner_id, used.plan_id)
+            return recover_draft(
+                request,
+                saved.id,
+                {
+                    "Title": values["title"],
+                    "Start date": values.get("start_date", ""),
+                    "End date": values.get("end_date", ""),
+                    "Shared note": values.get("note", ""),
+                },
+            )
         if replay:
             return RedirectResponse(f"/plans/{receipt.plan_id}", 303)
         plan = Plan(owner_id=owner_id, **draft.model_dump())
@@ -173,9 +187,12 @@ def item_form(
         return editor(field_errors(exc))
 
     if item is None:
-        _, replay = reserve_creation(
-            db, plan.owner_id, values.get("submission_id", ""), draft, plan
-        )
+        try:
+            _, replay = reserve_creation(
+                db, plan.owner_id, values.get("submission_id", ""), draft, plan
+            )
+        except ChangedSubmission:
+            return recover_item(request, plan, values)
         if replay:
             return RedirectResponse(f"/plans/{plan.id}?day={draft.day or 'all'}", 303)
     if stale:

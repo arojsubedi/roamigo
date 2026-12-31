@@ -13,15 +13,17 @@ from roamigo.plans.forms import Fields, FormData, ItemInput, field_errors
 from roamigo.plans.models import Item, Plan
 from roamigo.plans.service import (
     CalendarError,
+    ChangedSubmission,
     add_item,
     find_item,
     owned_plan,
     reserve_creation,
     save_item,
 )
+from roamigo.plans.views import recover_item
 from roamigo.sharing.access import reader_plan
 from roamigo.suggestions.models import Idea
-from roamigo.ui import render
+from roamigo.ui import recover_draft, render
 
 router = APIRouter()
 
@@ -116,7 +118,16 @@ def send(request: Request, db: DB, plan_id: int, form: FormData) -> Response:
             draft.sender,
             draft.day,
         ):
-            raise HTTPException(409, "This idea has already been sent.")
+            return recover_draft(
+                request,
+                plan.id,
+                {
+                    "Idea": draft.message,
+                    "Your name": draft.sender,
+                    "Date": draft.day.isoformat() if draft.day else "",
+                },
+                reader=True,
+            )
         return redirect
     if draft.day and not plan.in_range(draft.day):
         return render(
@@ -223,15 +234,20 @@ def adopt(
     except ValidationError as exc:
         errors = field_errors(exc)
     else:
-        receipt, replay = reserve_creation(
-            db,
-            owner.id,
-            form.get("submission_id", ""),
-            draft,
-            plan,
-            idea_id=idea_id,
-            item_id=item_id,
-        )
+        try:
+            receipt, replay = reserve_creation(
+                db,
+                owner.id,
+                form.get("submission_id", ""),
+                draft,
+                plan,
+                idea_id=idea_id,
+                item_id=item_id,
+            )
+        except ChangedSubmission as used:
+            if used.plan_id != plan.id:
+                raise HTTPException(404) from None
+            return recover_item(request, plan, form)
         if replay:
             if receipt.plan_id != plan_id:
                 raise HTTPException(404)

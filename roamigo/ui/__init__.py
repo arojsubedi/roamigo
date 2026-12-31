@@ -20,3 +20,17 @@ def render(request: Request, name: str, status_code: int = 200, **context: Any) 
     session = getattr(request.state, "session", None)
     context["signed_in"] = bool(not context.get("reader") and session and session.account_id)
     return templates.TemplateResponse(request, name, context, status_code=status_code)
+
+
+def recover_draft(
+    request: Request, plan_id: int, fields: dict[str, str], *, reader: bool = False
+) -> Response:
+    """Show only the submitting user's correction, never the contents of a prior receipt."""
+    return render(
+        request,
+        "recovery.html",
+        status_code=409,
+        reader=reader,
+        destination=f"/read/{plan_id}" if reader else f"/plans/{plan_id}",
+        fields=fields,
+    )

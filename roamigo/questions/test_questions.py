@@ -51,7 +51,9 @@ def test_r15_school_permissions_and_publication(
         assert guest.post(ask, data=draft | {"message": message}).status_code == 422
     for _ in range(2):
         assert guest.post(ask, data=draft).status_code == 303
-    assert guest.post(ask, data=draft | {"message": "Changed"}).status_code == 409
+    retry = guest.post(ask, data=draft | {"message": "Changed"})
+    assert retry.status_code == 409 and "Changed" in retry.text
+    assert "Student Sam" not in retry.text and f'href="{read}"' in retry.text
     assert "Student Sam" not in other_client.get(read).text
     assert client.get(plan).text.count("Student Sam &lt;script&gt;") == 1
     review = review_url(client, plan)

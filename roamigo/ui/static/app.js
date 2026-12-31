@@ -123,6 +123,24 @@ function showResponse(doc) {
 }
 
 function focusFeedback(includeHeading = false) {
+  const recovery = main.querySelector("[data-recovery-heading]");
+  if (recovery) {
+    recovery.focus();
+    const button = main.querySelector("[data-copy-draft]");
+    button.hidden = false;
+    button.onclick = async () => {
+      const fields = main.querySelector(".draft-fields");
+      const status = main.querySelector("[data-copy-status]");
+      try {
+        await navigator.clipboard.writeText(fields.innerText);
+        status.textContent = "Draft copied.";
+      } catch {
+        window.getSelection().selectAllChildren(fields);
+        status.textContent = "Select Copy to copy the highlighted draft.";
+      }
+    };
+    return;
+  }
   const target = main.querySelector('[aria-invalid="true"]') ||
     main.querySelector("[role=alert]") ||
     (includeHeading && main.querySelector("h1"));

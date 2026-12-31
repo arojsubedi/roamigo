@@ -38,7 +38,9 @@ def test_private_idea_and_date_changes(
     original = {**form(guest.get(sunday)), "message": "Tea on Sunday", "sender": "Jin"}
     assert guest.post(send, data=original).status_code == 303
     assert guest.post(send, data=original).status_code == 303
-    assert guest.post(send, data={**original, "message": "Other"}).status_code == 409
+    retry = guest.post(send, data={**original, "message": "Other"})
+    assert retry.status_code == 409 and "Other" in retry.text
+    assert "Tea on Sunday" not in retry.text and "Jin" in retry.text
     assert "Tea on Sunday" not in guest.get(reader).text
     assert client.get(plan + "?day=all").text.count("Tea on Sunday") == 1
 
@@ -68,6 +70,8 @@ def test_private_idea_and_date_changes(
     change(client, plan, "enable")
     change(client, plan, "replace")
     assert guest.post(send, data=pending).status_code == 404
+    revoked = guest.post(send, data=original | {"message": "Correction"})
+    assert revoked.status_code == 404 and "Correction" not in revoked.text
     assert len(db.scalars(select(Idea).where(Idea.plan_id == int(plan.split("/")[-1]))).all()) == 2
 
 
@@ -213,7 +217,9 @@ def test_apply_change_once(
         assert response.status_code == 303
         assert response.headers["location"] == f"{plan}?day=all"
     assert client.post(walk, data=draft).status_code == 409
-    assert client.post(path, data=draft | {"place": "Other"}).status_code == 409
+    retry = client.post(path, data=draft | {"place": "Other"})
+    assert retry.status_code == 409 and "Other" in retry.text
+    assert "My bus" not in retry.text and "Jin" not in retry.text
     assert "Review idea" not in client.get(plan).text
     public = guest.get(reader).text
     assert "My bus" not in public and "Jin" not in public

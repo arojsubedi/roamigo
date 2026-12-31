@@ -229,3 +229,48 @@ def test_clock_time_stays_the_same_across_viewers(owner_page: Page, browser: Bro
     expect(viewer.locator("#zone")).to_have_count(0)
     viewer.close()
     owner.close()
+
+
+def test_corrected_draft_after_interrupted_save(owner_page: Page) -> None:
+    page = owner_page
+    page.set_viewport_size({"width": 320, "height": 740})
+    page.get_by_role("link", name="New plan").click()
+    page.get_by_label("Title").fill("Yellowstone")
+    page.get_by_role("button", name="Create plan").click()
+    page.get_by_role("link", name="Add an item").click()
+    page.wait_for_load_state("load")
+    page.get_by_label("Name").fill("Breakfast")
+    page.get_by_text("Place and details").click()
+    place = page.get_by_label("Place or meeting point")
+    place.fill("Lobby")
+    add = page.get_by_role("button", name="Add item")
+    page.route("**/items/new", lambda route: route.abort(), times=1)
+    add.click()
+    expect(page.get_by_role("status")).to_contain_text("Save unconfirmed")
+
+    def drop_confirmation(route: Route) -> None:
+        assert route.fetch(max_redirects=0).status == 303
+        route.abort()
+
+    place.fill("North gate")
+    page.route("**/items/new", drop_confirmation, times=1)
+    with page.expect_event("requestfailed", predicate=lambda req: req.method == "POST"):
+        add.click()
+    expect(page.get_by_role("status")).to_contain_text("Save unconfirmed")
+    place.fill("South gate")
+    add.click()
+    expect(page.get_by_role("heading", level=1)).to_be_focused()
+    expect(page.get_by_text("South gate")).to_be_visible()
+    page.evaluate("Object.defineProperty(navigator, 'clipboard', {value: undefined})")
+    page.get_by_role("button", name="Copy draft").click()
+    assert "South gate" in page.evaluate("window.getSelection().toString()")
+    page.evaluate("document.documentElement.style.fontSize = '200%'")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    with page.expect_popup() as opened:
+        page.get_by_role("link", name="Open plan in new tab").click()
+    saved = opened.value
+    expect(saved.get_by_text("North gate")).to_be_visible()
+    expect(saved.get_by_role("heading", name="Breakfast")).to_have_count(1)
+    expect(saved.get_by_text("South gate")).to_have_count(0)
+    saved.close()
+    expect(page.get_by_text("South gate")).to_be_visible()

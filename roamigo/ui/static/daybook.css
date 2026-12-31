@@ -321,3 +321,6 @@ summary { padding-block: 1rem; }
 .private-idea { border-left: 2px solid var(--rust); padding-left: 1rem; }
 .private-idea .notes { margin-top: .25rem; }
 .choice-name { color: var(--rust); text-decoration: underline; }
+
+.draft-fields { display: grid; gap: 1rem; margin: 1rem 0 0; }
+.draft-fields dd { margin-inline-start: 0; }

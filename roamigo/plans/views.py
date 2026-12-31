@@ -7,7 +7,7 @@ from fastapi import Request, Response
 from sqlalchemy import Row, select
 from sqlalchemy.orm import Session
 
-from roamigo.ui import render
+from roamigo.ui import recover_draft, render
 
 from .forms import PlanInput
 from .models import Item, Plan
@@ -62,4 +62,19 @@ def render_plan(
         agenda=agenda,
         reader=reader,
         **extra,
+    )
+
+
+def recover_item(request: Request, plan: Plan, values: dict[str, str]) -> Response:
+    return recover_draft(
+        request,
+        plan.id,
+        {
+            "Name": values["name"],
+            "Date": values.get("day", ""),
+            "Start time": values.get("start_time", ""),
+            "End time": values.get("end_time", ""),
+            "Place or meeting point": values.get("place", ""),
+            "Details": values.get("details", ""),
+        },
     )

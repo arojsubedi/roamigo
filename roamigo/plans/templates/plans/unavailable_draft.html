@@ -1,5 +1,6 @@
 {% extends 'base.html' %}
 {% set heading = 'Suggestion already reviewed' if reviewed else 'Item unavailable' %}
+{% block back_link %}{{ back('/plans/' ~ plan.id) }}{% endblock %}
 {% block title %}{{ heading }}{% endblock %}
 {% block content %}
 <section class="narrow stack" data-editor data-source="/plans/{{ plan.id }}">
@@ -10,6 +11,5 @@
   <p>{{ values.day }} {{ values.start_time }} {{ values.end_time }}</p>
   <p>{{ values.place }}</p>
   <p class="notes">{{ values.details }}</p>
-  <a href="/plans/{{ plan.id }}">Return to the plan</a>
 </section>
 {% endblock %}

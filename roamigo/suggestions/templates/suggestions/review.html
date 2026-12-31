@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% set review_url = '/plans/' ~ plan.id ~ '/ideas/' ~ idea.id %}
+{% block back_link %}{% if item %}{{ back(review_url, 'Back to review') }}{% else %}{{ back('/plans/' ~ plan.id) }}{% endif %}{% endblock %}
 {% block title %}Review idea · {{ plan.title }}{% endblock %}
 
 {% macro editor() %}
@@ -45,9 +46,7 @@
         {% endfor %}
       </ul>
     </section>
-    <a class="text-button" href="/plans/{{ plan.id }}?day=all">Back to plan</a>
   {% else %}
-    {% if item %}<a class="text-button" href="{{ review_url }}">Choose another item</a>{% endif %}
     {{ editor() }}
   {% endif %}
 </section>

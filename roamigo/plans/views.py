@@ -23,6 +23,11 @@ def selected_day(plan: Plan, day: str | None) -> date | None:
     return None
 
 
+def day_query(request: Request, plan: Plan) -> str:
+    day = selected_day(plan, request.query_params.get("day"))
+    return f"?day={day}" if day else ""
+
+
 def render_plan(
     request: Request, db: Session, plan: Plan, *, reader: bool = False, **extra: Any
 ) -> Response:

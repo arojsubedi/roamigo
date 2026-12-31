@@ -1,8 +1,8 @@
 {% extends "base.html" %}
+{% block back_link %}{{ back('/plans/' ~ plan.id ~ day_query) }}{% endblock %}
 {% block title %}Share {{ plan.title }}{% endblock %}
 {% block content %}
 <section class="narrow stack" data-refresh data-sharing="{{ plan.revision }}:{{ share.generation if share else 0 }}:{{ share.suggestions if share else false }}:{{ share.questions if share else false }}">
-  <a href="/plans/{{ plan.id }}">Back to plan</a>
   <h1>Share {{ plan.title }}</h1>
   <p>Anyone with the link, including someone it’s forwarded to, can read the dates, schedule, meeting places and notes without signing in.</p>
   {% if url %}
@@ -16,7 +16,7 @@
     </div>
     <p role="status" id="share-status"></p>
   {% endif %}
-  <form method="post" action="/plans/{{ plan.id }}/share" class="stack" data-save>
+  <form method="post" action="/plans/{{ plan.id }}/share{{ day_query }}" class="stack" data-save>
     {{ csrf_input(request) }}
     <input type="hidden" name="generation" value="{{ share.generation if share else 0 }}">
     <input type="hidden" name="submission_id" value="{{ submission_id }}">

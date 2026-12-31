@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from 'plans/fields.html' import field with context %}
+{% block back_link %}{{ back('/read/' ~ plan_id) }}{% endblock %}
 {% block title %}Suggest an idea · {{ title }}{% endblock %}
 {% block content %}
 <section class="narrow stack">
@@ -9,7 +10,6 @@
     <div class="stack" data-editor data-source="/read/{{ plan_id }}">
       <p class="notice" role="alert">Suggestions are closed. Your idea wasn’t sent.</p>
       <p class="notes">{{ values.get('message', '') }}</p>
-      <a href="/read/{{ plan_id }}">Back to plan</a>
     </div>
   {% else %}
   {% if stale %}

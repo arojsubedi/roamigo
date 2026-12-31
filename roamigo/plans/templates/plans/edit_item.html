@@ -1,5 +1,6 @@
 {% extends 'base.html' %}
 {% set heading = 'Edit item' if item else 'Add an item' %}
+{% block back_link %}{{ back('/plans/' ~ plan.id ~ day_query) }}{% endblock %}
 {% block title %}{{ heading }}{% endblock %}
 {% block content %}
 <div class="narrow stack">
@@ -13,7 +14,7 @@
     {% include 'plans/item_fields.html' %}
     <div class="actions">
       <button class="button">{{ 'Reapply changes' if conflict else 'Save changes' if item else 'Add item' }}</button>
-      <a href="/plans/{{ plan.id }}">{{ 'Discard draft' if conflict else 'Cancel' }}</a>
+      <a href="/plans/{{ plan.id }}{{ day_query }}">{{ 'Discard draft' if conflict else 'Cancel' }}</a>
     </div>
   </form>
   {% if item %}<a href="/plans/{{ plan.id }}/items/{{ item.id }}/delete">Remove item</a>{% endif %}

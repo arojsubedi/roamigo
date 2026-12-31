@@ -1,5 +1,6 @@
 {% extends 'base.html' %}
 {% from 'plans/fields.html' import field with context %}
+{% block back_link %}{{ back('/read/' ~ plan_id) }}{% endblock %}
 {% block title %}Ask a question · {{ title }}{% endblock %}
 {% block content %}
 <section class="narrow stack" data-editor data-source="/read/{{ plan_id }}">
@@ -8,7 +9,6 @@
   {% if closed %}
     <p class="notice" role="alert">Questions are closed. Nothing was sent.</p>
     <p class="notes">{{ values.get('message', '') }}</p>
-    <a href="/read/{{ plan_id }}">Back to plan</a>
   {% else %}
     <p>Only the organizer receives your message. They can share an answer in their own words here on the plan.</p>
     <form method="post" class="stack" data-save>

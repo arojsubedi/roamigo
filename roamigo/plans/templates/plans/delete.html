@@ -1,5 +1,6 @@
 {% extends 'base.html' %}
 {% set action = 'Remove item' if item else 'Delete plan' %}
+{% block back_link %}{{ back('/plans/' ~ plan.id ~ ('/items/' ~ item.id if item else '') ~ '/edit', 'Back to editor') }}{% endblock %}
 {% block title %}{{ action }}{% endblock %}
 {% block content %}
 <div class="narrow stack">

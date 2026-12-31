@@ -18,6 +18,8 @@ def test_follow_suggest_and_revoke(owner_page: Page, browser: Browser) -> None:
 
     reader = browser.new_page(viewport={"width": 320, "height": 760})
     reader.goto(link)
+    expect(reader.get_by_label("Account menu")).to_have_count(0)
+    expect(reader.get_by_role("link", name="Back to My plans")).to_have_count(0)
     expect(reader.get_by_role("link", name="Suggest")).to_have_count(0)
     owner.get_by_role("button", name="Enable suggestions").click()
     expect(owner.get_by_role("button", name="Disable suggestions")).to_be_visible()
@@ -38,7 +40,7 @@ def test_follow_suggest_and_revoke(owner_page: Page, browser: Browser) -> None:
     assert "Jin" not in reader.content() and "boat ramp" not in reader.content()
 
     owner.get_by_role("link", name="Share").click()
-    owner.locator("summary").click()
+    owner.get_by_text("Manage link access").click()
     owner.get_by_role("button", name="Stop sharing").click()
     expect(owner.get_by_role("button", name="Create link")).to_be_visible()
     reader.reload()
@@ -56,6 +58,7 @@ def test_share_page_loses_access_on_sign_out(owner_page: Page) -> None:
     expect(owner_page.get_by_label("Plan link")).to_be_visible()
     other = owner_page.context.new_page()
     other.goto("/plans")
+    other.get_by_label("Account menu").click()
     other.get_by_role("button", name="Sign out").click()
     expect(other.get_by_label("Email address")).to_be_visible()
     other.close()

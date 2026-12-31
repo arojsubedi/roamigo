@@ -45,7 +45,7 @@ def change(
     request: Request, plan_id: int, owner: Owner, db: DB, change: Annotated[Change, Form()]
 ) -> Response:
     plan = owned_plan(db, owner.id, plan_id, lock=True)
-    redirect = RedirectResponse(f"/plans/{plan_id}/share{day_query(request, plan)}", 303)
+    redirect = RedirectResponse(f"/plans/{plan.id}/share{day_query(request, plan)}", 303)
     receipt = db.get(ShareChange, (plan_id, change.submission_id))
     if receipt:
         if receipt.action != change.action or receipt.generation != change.generation:

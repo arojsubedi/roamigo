@@ -42,6 +42,8 @@ uv run pytest -q
 
 Set `CHROMIUM_PATH` to an installed Chromium executable to skip the browser download.
 
+Run these checks before pushing. Verify both GitHub Actions runs and inspect CodeQL annotations on the latest PR commit before merging. A successful analysis can still report security findings.
+
 The Compose stack is for local development. Outside loopback, use HTTPS and a dedicated database role. Configure `AUTH_URL` for GoTrue with email code templates and `AUTH_API_KEY` when required. Keep the signing key stable and redact share URLs and personal data from server, proxy and identity service logs.
 
 ## Engineering workflow

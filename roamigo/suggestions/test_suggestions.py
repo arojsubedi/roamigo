@@ -208,8 +208,10 @@ def test_apply_change_once(
     assert client.get(path).status_code == 200
     assert "09:00" in guest.get(reader).text
     draft["start_time"] = "09:15"
-    assert client.post(path, data=draft).status_code == 303
-    assert client.post(path, data=draft).status_code == 303
+    for _ in range(2):
+        response = client.post(path, data=draft)
+        assert response.status_code == 303
+        assert response.headers["location"] == f"{plan}?day=all"
     assert client.post(walk, data=draft).status_code == 409
     assert client.post(path, data=draft | {"place": "Other"}).status_code == 409
     assert "Review idea" not in client.get(plan).text

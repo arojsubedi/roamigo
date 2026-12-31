@@ -1,6 +1,7 @@
 from collections import defaultdict
 from datetime import date, timedelta
 from typing import Any
+from urllib.parse import urlencode
 
 from fastapi import Request, Response
 from sqlalchemy import Row, select
@@ -25,7 +26,7 @@ def selected_day(plan: Plan, day: str | None) -> date | None:
 
 def day_query(request: Request, plan: Plan) -> str:
     day = selected_day(plan, request.query_params.get("day"))
-    return f"?day={day}" if day else ""
+    return "?" + urlencode({"day": day.isoformat()}) if day else ""
 
 
 def render_plan(

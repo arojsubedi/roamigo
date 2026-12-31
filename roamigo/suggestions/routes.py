@@ -200,8 +200,9 @@ def dismiss(db: DB, owner: Owner, plan_id: int, idea_id: int) -> Response:
     plan = owned_plan(db, owner.id, plan_id, lock=True)
     idea = find_idea(db, plan, idea_id, lock=True)
     idea.state = "dismissed"
+    redirect = RedirectResponse(f"/plans/{plan.id}?day=all", 303)
     db.commit()
-    return RedirectResponse(f"/plans/{plan_id}?day=all", 303)
+    return redirect
 
 
 @router.post("/plans/{plan_id}/ideas/{idea_id}")
@@ -215,7 +216,7 @@ def adopt(
     item_id: int | None = None,
 ) -> Response:
     plan = owned_plan(db, owner.id, plan_id, lock=True)
-    redirect = RedirectResponse(f"/plans/{plan_id}?day=all", 303)
+    redirect = RedirectResponse(f"/plans/{plan.id}?day=all", 303)
     errors: dict[str, str] = {}
     try:
         draft = ItemInput.model_validate(form)

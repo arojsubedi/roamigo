@@ -1,0 +1,59 @@
+from collections import defaultdict
+from datetime import date, timedelta
+from typing import Any
+
+from fastapi import Request, Response
+from sqlalchemy import Row, select
+from sqlalchemy.orm import Session
+
+from roamigo.ui import render
+
+from .forms import PlanInput
+from .models import Item, Plan
+
+
+def selected_day(plan: Plan, day: str | None) -> date | None:
+    if day and day != "all":
+        try:
+            requested = date.fromisoformat(day)
+        except ValueError:
+            return None
+        if day == requested.isoformat() and plan.in_range(requested):
+            return requested
+    return None
+
+
+def render_plan(
+    request: Request, db: Session, plan: Plan, *, reader: bool = False, **extra: Any
+) -> Response:
+    days = []
+    if plan.start_date and plan.end_date:
+        days = [
+            plan.start_date + timedelta(days=offset)
+            for offset in range((plan.end_date - plan.start_date).days + 1)
+        ]
+    selected = selected_day(plan, request.query_params.get("day"))
+    agenda: dict[date | None, list[Row[Any]]] = defaultdict(list)
+    for item in db.execute(
+        select(
+            Item.id, Item.name, Item.place, Item.details, Item.day, Item.start_time, Item.end_time
+        )
+        .where(Item.plan_id == plan.id)
+        .order_by(Item.day.nulls_last(), Item.start_time.nulls_last(), Item.id)
+    ):
+        agenda[item.day].append(item)
+
+    public_plan = PlanInput.model_validate(plan, from_attributes=True).model_dump()
+    public_plan["id"] = plan.id
+    if not reader:
+        public_plan["revision"] = plan.revision
+    return render(
+        request,
+        "plans/detail.html",
+        plan=public_plan,
+        days=days,
+        selected=selected,
+        agenda=agenda,
+        reader=reader,
+        **extra,
+    )

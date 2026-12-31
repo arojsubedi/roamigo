@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Sign in{% endblock %}
+{% block content %}
+<div class="welcome">
+  <section>
+    <h1>Where to<br>together?</h1>
+    <p>Bring everyone’s plans into one itinerary.</p>
+  </section>
+  <form class="stack" method="post" action="/login">
+    {{ csrf_input(request) }}
+    <h2>Sign in or create an account</h2>
+    <div class="field">
+      <label for="email">Email address</label>
+      <input id="email" type="email" name="email" autocomplete="email" value="{{ email }}" required
+             aria-describedby="hint{% if error %} email-error{% endif %}">
+      {% if error %}<p id="email-error" class="error" role="alert">{{ error }}</p>{% endif %}
+      <p id="hint" class="muted">
+        {% if inbox %}
+          In this local setup, your code goes to <a href="{{ inbox }}" target="_blank" rel="noopener">Mailpit</a> instead of your email inbox.
+        {% else %}
+          We’ll send you a one-time code. Use the same email to recover your plans on any device.
+        {% endif %}
+      </p>
+    </div>
+    <button class="button">Send code</button>
+  </form>
+</div>
+{% endblock %}

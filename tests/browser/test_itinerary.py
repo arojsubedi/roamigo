@@ -1,0 +1,219 @@
+from urllib.parse import urlsplit
+
+from fastapi.testclient import TestClient
+from playwright.sync_api import Browser, Page, Route, expect
+
+from tests.helpers import change, form, link
+
+
+def test_switching_itinerary_days_keeps_the_page(owner_page: Page) -> None:
+    page = owner_page
+    page.get_by_role("link", name="New plan").click()
+    page.get_by_label("Title").fill("New Year trip")
+    page.get_by_text("Dates and shared note").click()
+    page.get_by_label("Start date").fill("2027-01-01")
+    page.get_by_label("End date").fill("2027-01-03")
+    page.get_by_label("Shared note").fill("Meet by the station.")
+    page.get_by_role("button", name="Create plan").click()
+    expect(page.get_by_role("heading", name="New Year trip")).to_be_visible()
+    page.wait_for_load_state("domcontentloaded")
+    plan_url = page.url
+    page.evaluate("window.originalNote = document.querySelector('aside')")
+    day_nav = page.get_by_role("navigation", name="Itinerary days")
+    saturday = day_nav.get_by_role("link", name="Sat, Jan 2")
+    saturday.press("Enter")
+    assert page.evaluate("window.originalNote === document.querySelector('aside')")
+    expect(saturday).to_be_focused()
+    expect(saturday).to_have_attribute("aria-current", "page")
+    expect(page.get_by_role("heading", name="Saturday, January 2")).to_be_visible()
+    expect(page.get_by_role("heading", name="Friday, January 1")).to_be_hidden()
+    expect(page.get_by_role("heading", name="Sunday, January 3")).to_be_hidden()
+    expect(page).to_have_url(f"{plan_url}?day=2027-01-02")
+    expect(page.get_by_role("link", name="Add an item", exact=True)).to_have_attribute(
+        "href", f"{urlsplit(plan_url).path}/items/new?day=2027-01-02"
+    )
+
+    day_nav.get_by_role("link", name="Sun, Jan 3").click()
+    expect(page.get_by_role("heading", name="Sunday, January 3")).to_be_visible()
+    page.go_back()
+    expect(saturday).to_have_attribute("aria-current", "page")
+    expect(page.get_by_role("heading", name="Saturday, January 2")).to_be_visible()
+    page.go_forward()
+    expect(page.get_by_role("heading", name="Sunday, January 3")).to_be_visible()
+    assert page.evaluate("window.originalNote === document.querySelector('aside')")
+    page.set_viewport_size({"width": 1366, "height": 900})
+    page.reload()
+    expect(day_nav.get_by_role("link", name="Sun, Jan 3")).to_have_attribute("aria-current", "page")
+    expect(page.get_by_role("heading", name="Friday, January 1")).to_be_hidden()
+    day_nav.get_by_role("link", name="All days").click()
+    expect(page.get_by_role("heading", name="Friday, January 1")).to_be_visible()
+    expect(page.get_by_role("heading", name="Sunday, January 3")).to_be_visible()
+
+
+def test_reader_day_links_work_offline_and_without_javascript(
+    browser: Browser, base_url: str, client: TestClient
+) -> None:
+    plan = client.post(
+        "/plans/new",
+        data=form(client.get("/plans/new"))
+        | {"title": "New Year trip", "start_date": "2027-01-01", "end_date": "2027-01-03"},
+    ).headers["location"]
+    change(client, plan, "issue")
+    share_path = link(client, plan + "/share")
+
+    reader = browser.new_page(
+        base_url=base_url, viewport={"width": 320, "height": 740}, has_touch=True
+    )
+    reader.goto(share_path)
+    reader.context.set_offline(True)
+    reader.get_by_role("link", name="Sun, Jan 3").tap()
+    expect(reader.get_by_role("heading", name="Sunday, January 3")).to_be_visible()
+    expect(reader.get_by_role("heading", name="Friday, January 1")).to_be_hidden()
+    expect(reader.get_by_role("link", name="Add an item")).to_have_count(0)
+    reader.close()
+
+    fallback = browser.new_page(base_url=base_url, java_script_enabled=False)
+    fallback.goto(share_path)
+    fallback.get_by_role("link", name="Sat, Jan 2").click()
+    expect(fallback.get_by_role("heading", name="Saturday, January 2")).to_be_visible()
+    expect(fallback.get_by_role("heading", name="Sunday, January 3")).to_be_hidden()
+    fallback.close()
+
+
+def test_mobile_day_change_and_unscheduling(owner_page: Page) -> None:
+    page = owner_page
+    page.get_by_role("link", name="New plan").click()
+    page.get_by_label("Title").fill("Weekend by the lake")
+    page.get_by_text("Dates and shared note").click()
+    page.get_by_label("Start date").fill("2027-04-10")
+    page.get_by_label("End date").fill("2027-04-11")
+    page.get_by_role("button", name="Create plan").click()
+    page.get_by_role("link", name="Sun, Apr 11").click()
+    page.get_by_role("link", name="Add an item", exact=True).click()
+    expect(page.get_by_label("Date", exact=True)).to_have_value("2027-04-11")
+    page.get_by_label("Name").fill("Train")
+    page.get_by_label("Start time").fill("10:00")
+    page.get_by_role("button", name="Add item").click()
+    expect(page.locator("time")).to_have_text("10:00")
+
+    page.get_by_role("link", name="Edit plan").click()
+    page.get_by_label("End date").clear()
+    page.get_by_role("button", name="Save changes").click()
+    expect(page.get_by_role("alert")).to_contain_text("Train")
+    page.get_by_role("button", name="Move items and save").click()
+    expect(page.get_by_role("heading", name="Unscheduled")).to_be_visible()
+    expect(page.get_by_role("heading", name="Train")).to_be_visible()
+    expect(page.locator("time")).to_have_count(0)
+    expect(page.get_by_role("link", name="All days")).to_have_count(0)
+
+
+def test_r7_network_retry_and_competing_editor(owner_page: Page) -> None:
+    page = owner_page
+    page.get_by_role("link", name="New plan").click()
+    page.get_by_label("Title").fill("Weekend")
+    page.get_by_role("button", name="Create plan").click()
+    page.get_by_role("link", name="Add an item").click()
+    page.get_by_label("Name").fill("Museum")
+
+    def lose_response(route: Route) -> None:
+        result = route.fetch(max_redirects=0)
+        assert result.status == 303
+        route.abort()
+
+    page.route("**/items/new", lose_response, times=1)
+    page.get_by_role("button", name="Add item").click()
+    expect(page.get_by_role("status")).to_contain_text("Save unconfirmed")
+    expect(page.get_by_label("Name")).to_have_value("Museum")
+    page.get_by_role("button", name="Add item").click()
+    expect(page.get_by_role("heading", name="Museum")).to_have_count(1)
+
+    page.get_by_role("link", name="Edit Museum").click()
+    page.get_by_label("Name").fill("Picnic")
+    other = page.context.new_page()
+    other.goto(page.url)
+    other.get_by_label("Name").fill("Gallery")
+    other.get_by_role("button", name="Save changes").click()
+    expect(other.get_by_role("heading", name="Gallery")).to_be_visible()
+    other.close()
+
+    page.context.set_offline(True)
+    page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    expect(page.get_by_role("status")).to_contain_text("out of date")
+    expect(page.get_by_role("button", name="Refresh")).to_have_count(0)
+    page.context.set_offline(False)
+    expect(page.get_by_role("status")).to_contain_text("The plan changed")
+    expect(page.get_by_label("Name")).to_have_value("Picnic")
+    page.get_by_role("button", name="Save changes").click()
+    expect(page.get_by_role("alert")).to_contain_text("Gallery")
+    expect(page.get_by_label("Name")).to_have_value("Picnic")
+    page.get_by_role("button", name="Reapply changes").click()
+    expect(page.get_by_role("heading", name="Picnic")).to_be_visible()
+
+
+def test_r12_keyboard_and_long_titles_reflow(owner_page: Page) -> None:
+    page = owner_page
+    page.set_viewport_size({"width": 320, "height": 740})
+    new_plan = page.get_by_role("link", name="New plan")
+    new_plan.focus()
+    page.keyboard.press("Enter")
+    page.get_by_label("Title").fill("湖での週末 " + "LongTitle" * 19)
+    page.keyboard.press("Enter")
+    expect(page.get_by_role("heading", level=1)).to_contain_text("湖での週末")
+    page.wait_for_load_state("load")
+    page.evaluate("document.fonts.ready")
+    for width in (320, 390, 1366):
+        page.set_viewport_size({"width": width, "height": 740})
+        for size in ("100%", "200%"):
+            page.evaluate("size => document.documentElement.style.fontSize = size", size)
+            scroll_width, viewport_width = page.evaluate(
+                "[document.documentElement.scrollWidth, innerWidth]"
+            )
+            assert scroll_width <= viewport_width, (width, size, scroll_width, viewport_width)
+    page.get_by_role("link", name="Add an item").press("Enter")
+    page.get_by_label("Name", exact=True).fill("   ")
+    page.keyboard.press("Enter")
+    expect(page.get_by_role("alert")).to_have_text("Enter a name.")
+    expect(page.get_by_label("Name", exact=True)).to_be_focused()
+
+    # The initial document must handle validation if submission bypasses the JS handler.
+    with page.expect_navigation():
+        page.get_by_label("Name", exact=True).evaluate("field => field.form.submit()")
+    expect(page.get_by_role("alert")).to_have_text("Enter a name.")
+    expect(page.get_by_label("Name", exact=True)).to_be_focused()
+
+
+def test_clock_time_stays_the_same_across_viewers(owner_page: Page, browser: Browser) -> None:
+    owner = browser.new_page(
+        timezone_id="America/Los_Angeles", storage_state=owner_page.context.storage_state()
+    )
+    owner.goto(owner_page.url)
+    owner.get_by_role("link", name="Dinner with friends").click()
+    expect(owner.get_by_label("Title")).to_have_value("Dinner with friends")
+    owner.get_by_text("Dates and shared note").click()
+    owner.get_by_label("Start date").fill("2027-04-10")
+    expect(owner.get_by_label("Time zone", exact=True)).to_have_count(0)
+    owner.get_by_role("button", name="Create plan").click()
+    owner.get_by_role("link", name="Add an item").click()
+    expect(owner.get_by_label("Place or meeting point")).to_be_hidden()
+    owner.get_by_label("Name").fill("Dessert")
+    owner.get_by_label("Start time").fill("23:30")
+    owner.get_by_text("Place and details").click()
+    owner.get_by_label("Place or meeting point").fill("West patio")
+    owner.get_by_role("button", name="Add item").click()
+    expect(owner.locator("time")).to_have_text("23:30")
+    expect(owner.locator(".viewer-time")).to_have_count(0)
+
+    viewer = browser.new_page(
+        timezone_id="America/Chicago",
+        viewport={"width": 320, "height": 740},
+        storage_state=owner.context.storage_state(),
+    )
+    viewer.goto(owner.url)
+    expect(viewer.locator("time")).to_have_text("23:30")
+    expect(viewer.locator(".viewer-time")).to_have_count(0)
+    expect(viewer.get_by_text("West patio")).to_be_visible()
+    assert viewer.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    viewer.get_by_role("link", name="Edit plan").click()
+    expect(viewer.locator("#zone")).to_have_count(0)
+    viewer.close()
+    owner.close()

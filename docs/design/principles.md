@@ -48,7 +48,7 @@ Use white for fields and overlays, `#897B6A` for control boundaries and `#DCD2C4
 - Use a 4 px grid. Allow 4–8 px within a label group, 12–16 px within a row, 24 px between groups and 32–40 px between sections. Use 16, 24 and 32 px page gutters on phones, tablets and desktops.
 - Keep a single reading order. Limit prose to 60–68 characters per line and the page to 1136 px. Place notes alongside the schedule only when the agenda retains 36 rem and notes have 16 rem. Use simple rows with a shared leading edge. Avoid nested cards.
 - Use 8–10 px corners on controls and 16 px on overlays. Reserve shadows for floating surfaces. Use consistent 20 px outline icons with accessible names. Aim for 44–48 px touch targets. Put frequent actions within thumb reach and separate destructive actions.
-- Use links for navigation and native buttons for actions. Label fields visibly, associate errors with inputs and make the full choice label tappable. Show unambiguous dates and the applicable time zone.
+- Use links for navigation and native buttons for actions. Label fields visibly, associate errors with inputs and make the full choice label tappable. Show unambiguous dates and the scheduled clock time.
 - Keep short choices near their trigger. On phones, use a sheet for short tasks and a full screen for long edits. Name dialogs, contain focus, support Escape and a visible close button, and restore focus on dismissal. Provide alternatives to gestures.
 - Keep control transitions to 120–160 ms and sheets to 180–240 ms. Respect reduced motion. Preserve scroll position during refresh.
 
@@ -56,6 +56,6 @@ Use white for fields and overlays, `#897B6A` for control boundaries and `#DCD2C4
 
 Keep feedback near the affected control. Use an 8 px radius and 12–16 px inset for grouped messages. Announce brief confirmations such as “Link copied” once with a polite status. Keep important instructions available after dismissal. Reserve urgent alerts for problems requiring immediate attention.
 
-Show progress during a save. Confirm success only after acknowledgment. Preserve input on failure and offer a specific correction or retry. Identify stale content by its last successful check. Name the affected item and consequence before destructive actions.
+Show progress during a save. Confirm success only after acknowledgment. Preserve input on failure and offer a specific correction or retry. Warn when the plan may be stale without showing routine checks. Name the affected item and consequence before destructive actions.
 
 Meet [WCAG 2.2 AA](https://www.w3.org/TR/WCAG22/). Check contrast of at least 4.5:1 for normal text and 3:1 for large text and essential control cues. Test keyboard and screen reader use, visible focus, 320 CSS px reflow, 200% text, long labels, touch, reduced motion and missing fonts on mobile and desktop.

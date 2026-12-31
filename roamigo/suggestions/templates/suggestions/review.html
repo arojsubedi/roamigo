@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Review idea · {{ plan.title }}{% endblock %}
+{% block content %}
+<section class="narrow stack">
+  <p class="eyebrow">{{ plan.title }}</p>
+  <h1>Review idea</h1>
+  <p class="notes">{{ idea.message }}</p>
+  <p class="muted">Only the item below will be added to the plan.</p>
+  {% if conflict %}
+    <p class="notice" role="alert">The plan changed. <a href="/plans/{{ plan.id }}?day=all" target="_blank" rel="noopener">Check the latest schedule in a new tab</a> before adding your item.</p>
+  {% endif %}
+  <form method="post" action="/plans/{{ plan.id }}/ideas/{{ idea.id }}" class="stack" data-save data-editor data-source="/plans/{{ plan.id }}">
+    {{ csrf_input(request) }}
+    <input type="hidden" name="submission_id" value="{{ values.submission_id }}">
+    <input type="hidden" name="revision" value="{{ plan.revision }}">
+    {% include 'plans/item_fields.html' %}
+    <div class="actions">
+      <button class="button">Add to plan</button>
+      <a href="/plans/{{ plan.id }}?day=all">Cancel</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

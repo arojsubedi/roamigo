@@ -1,0 +1,24 @@
+from datetime import date
+from uuid import UUID
+
+from sqlalchemy import CheckConstraint, ForeignKey, UniqueConstraint
+from sqlalchemy.orm import Mapped, mapped_column
+
+from roamigo.db import Base
+
+
+class Idea(Base):
+    __tablename__ = "ideas"
+    __table_args__ = (
+        UniqueConstraint("plan_id", "generation", "submission_id"),
+        CheckConstraint("state IN ('open', 'dismissed', 'adopted')"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    plan_id: Mapped[int] = mapped_column(ForeignKey("plans.id", ondelete="CASCADE"))
+    generation: Mapped[int]
+    submission_id: Mapped[UUID]
+    day: Mapped[date | None]
+    message: Mapped[str]
+    sender: Mapped[str]
+    state: Mapped[str] = mapped_column(default="open")

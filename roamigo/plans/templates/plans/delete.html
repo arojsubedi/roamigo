@@ -1,0 +1,21 @@
+{% extends 'base.html' %}
+{% set action = 'Remove item' if item else 'Delete plan' %}
+{% block title %}{{ action }}{% endblock %}
+{% block content %}
+<div class="narrow stack">
+  {% if conflict %}<p role="alert" class="notice">The plan changed. Check the details before continuing.</p>{% endif %}
+  {% if item %}
+    <h1>Remove “{{ item.name }}”?</h1>
+    <p>This will remove the item from {{ plan.title }}.</p>
+  {% else %}
+    <h1>Delete “{{ plan.title }}”?</h1>
+    <p>This will permanently delete the itinerary and all questions, answers and suggestions, and stop shared access.</p>
+  {% endif %}
+  <form class="actions" method="post" data-save data-editor data-source="/plans/{{ plan.id }}">
+    {{ csrf_input(request) }}
+    <input type="hidden" name="revision" value="{{ plan.revision }}">
+    <button class="button danger">{{ action }}</button>
+    <a href="/plans/{{ plan.id }}">Cancel</a>
+  </form>
+</div>
+{% endblock %}

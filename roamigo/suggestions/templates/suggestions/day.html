@@ -1,0 +1,22 @@
+{% if reader %}
+  {% if suggestions_enabled and (day or not plan.start_date) %}
+    <a href="/read/{{ plan.id }}/suggest{% if day %}?day={{ day }}{% endif %}" class="text-button">Suggest{% if day %}<span class="sr-only"> for {{ day }}</span>{% endif %}</a>
+  {% endif %}
+{% elif ideas.get(day) %}
+  <section class="stack">
+    <h3>Private suggestions</h3>
+    {% for idea in ideas[day] %}
+      {% set url = '/plans/' ~ plan.id ~ '/ideas/' ~ idea.id %}
+      <div>
+        {% if idea.day and not day %}<p class="muted">Originally for {{ idea.day }}</p>{% endif %}
+        <p class="notes">{{ idea.message }}</p>
+        {% if idea.sender %}<p class="muted">{{ idea.sender }} (unverified)</p>{% endif %}
+        <form method="post" action="{{ url }}/dismiss" class="actions" data-save>
+          {{ csrf_input(request) }}
+          <a href="{{ url }}">Review idea</a>
+          <button class="text-button">Dismiss</button>
+        </form>
+      </div>
+    {% endfor %}
+  </section>
+{% endif %}

@@ -11,7 +11,6 @@ from roamigo.db import DB
 from roamigo.plans.forms import Fields, FormData, field_errors
 from roamigo.plans.service import owned_plan
 from roamigo.sharing.access import reader_plan
-from roamigo.sharing.models import Share
 from roamigo.ui import recover_draft, render
 
 from .models import Question
@@ -35,8 +34,6 @@ def ask(request: Request, db: DB, plan_id: int, form: FormData) -> Response:
     if posting:
         limit(request, db, "ask", 30)
     plan, share = reader_plan(request, db, plan_id, lock=posting)
-    if posting and form.get("generation") != str(share.generation):
-        raise HTTPException(404)
 
     def editor(status: int = 200, errors: dict[str, str] | None = None) -> Response:
         return render(
@@ -46,7 +43,6 @@ def ask(request: Request, db: DB, plan_id: int, form: FormData) -> Response:
             reader=True,
             title=plan.title,
             plan_id=plan_id,
-            generation=share.generation,
             closed=not share.questions,
             values=form if posting else {"submission_id": uuid4()},
             errors=errors or {},
@@ -68,7 +64,6 @@ def ask(request: Request, db: DB, plan_id: int, form: FormData) -> Response:
     receipt = db.scalar(
         select(Question).where(
             Question.plan_id == plan_id,
-            Question.generation == share.generation,
             Question.submission_id == draft.submission_id,
         )
     )
@@ -80,7 +75,6 @@ def ask(request: Request, db: DB, plan_id: int, form: FormData) -> Response:
             Question(
                 author_id=request.state.account.id,
                 plan_id=plan_id,
-                generation=share.generation,
                 **draft.model_dump(),
             )
         )
@@ -100,8 +94,7 @@ def review(
     )
     if question is None or question.author_id is None:
         raise HTTPException(404)
-    share = db.get(Share, plan_id)
-    current = share and share.generation == question.generation
+    current = not question.archived
 
     def editor(
         status: int = 200, errors: dict[str, str] | None = None, problem: str = ""
@@ -119,7 +112,7 @@ def review(
         )
 
     if not current or question.closed:
-        return editor(409, problem="This question is no longer open on the current link.")
+        return editor(409, problem="This question is no longer open on the plan.")
     if not posting:
         return editor()
 

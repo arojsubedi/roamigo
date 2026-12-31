@@ -200,7 +200,7 @@ textarea { resize: vertical; }
 .notice, #status:not(:empty) { color: var(--warning); background: var(--caution); }
 #status:not(:empty), .notice { margin-bottom: 1rem; }
 #share-status { color: var(--success); }
-#share-status:empty { margin: -.75rem 0; }
+#share-status:empty { display: none; }
 details { border-block: 1px solid var(--rule); }
 details[open] { padding-bottom: 1.25rem; }
 details p { margin-bottom: 1rem; }
@@ -352,4 +352,7 @@ summary { padding-block: 1rem; }
 
 .member-entry input { flex: 1 1 10rem; min-width: 0; }
 [data-copy-username] { justify-self: start; }
-[data-current] { margin-inline-start: .5rem; }
+[data-permissions] .subject-list { margin-top: .5rem; }
+.people > .row { padding-block: 1rem; }
+.people details { border: none; }
+.people summary .muted { margin-inline-start: .5rem; }

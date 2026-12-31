@@ -20,7 +20,7 @@ def shared_questions(db: Session, share: Share) -> list[Row[Any]]:
             )
             .where(
                 Question.plan_id == share.plan_id,
-                Question.generation == share.generation,
+                Question.archived.is_(False),
                 Question.author_id.is_not(None),
                 Question.closed.is_(False),
             )
@@ -45,7 +45,7 @@ def owner_questions(db: Session, plan_id: int) -> OwnerQuestions:
             .order_by(Question.answered_at.desc(), Question.id.desc())
         )
         for question in db.scalars(query):
-            if question.author_id is None or question.generation != share.generation:
+            if question.author_id is None or question.archived:
                 groups["previous"].append(question)
             elif question.answered_at:
                 groups["answers"].append(question)

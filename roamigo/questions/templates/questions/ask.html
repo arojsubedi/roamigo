@@ -10,10 +10,9 @@
     <p class="notice" role="alert">Questions are closed. Nothing was sent.</p>
     <p class="notes">{{ values.get('message', '') }}</p>
   {% else %}
-    <p>Everyone on this plan will see your question and your username, @{{ request.state.account.username }}.</p>
+    <p>Everyone on this plan will see your question and your name, {{ request.state.account.full_name }}.</p>
     <form method="post" class="stack" data-save>
       {{ csrf_input(request) }}
-      <input type="hidden" name="generation" value="{{ generation }}">
       <input type="hidden" name="submission_id" value="{{ values.submission_id }}">
       {{ field('message', 'Your question', values.get('message'), 'textarea', length=500, required=True) }}
       <div class="actions">

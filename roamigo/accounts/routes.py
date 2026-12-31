@@ -7,10 +7,9 @@ from fastapi import APIRouter, Form, HTTPException, Request, Response
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, EmailStr, StringConstraints, TypeAdapter, ValidationError
 from sqlalchemy.dialects.postgresql import insert
-from sqlalchemy.exc import IntegrityError
 
 from roamigo.accounts.auth import SignedIn, limit, new_session, normalize_username
-from roamigo.accounts.models import Account
+from roamigo.accounts.models import Account, UsernameClaim
 from roamigo.db import DB
 from roamigo.settings import Settings
 from roamigo.sharing.access import continue_after_login
@@ -18,8 +17,11 @@ from roamigo.ui import render
 
 router = APIRouter()
 
-DisplayName = Annotated[
-    str, StringConstraints(strip_whitespace=True, max_length=80, pattern=r"^[^\x00-\x1f\x7f]*$")
+FullName = Annotated[
+    str,
+    StringConstraints(
+        strip_whitespace=True, min_length=1, max_length=80, pattern=r"^[^\x00-\x1f\x7f]*$"
+    ),
 ]
 
 
@@ -129,7 +131,8 @@ def profile(request: Request, owner: SignedIn) -> Response:
         request,
         "accounts/profile.html",
         account=owner,
-        display_name=owner.display_name,
+        full_name=owner.full_name or owner.display_name,
+        username=f"@{owner.username}" if owner.username else "",
         saved=request.query_params.get("saved") == "1",
     )
 
@@ -139,40 +142,42 @@ def save_profile(
     request: Request,
     db: DB,
     owner: SignedIn,
-    display_name: Annotated[str, Form()] = "",
+    full_name: Annotated[str, Form()] = "",
     username: Annotated[str, Form()] = "",
 ) -> Response:
-    def invalid(message: str, status: int = 422) -> Response:
+    def invalid(field: str, message: str, status: int = 422) -> Response:
         return render(
             request,
             "accounts/profile.html",
             status,
             account=owner,
             username=username,
-            display_name=display_name,
+            full_name=full_name,
+            field=field,
             error=message,
         )
 
-    if not owner.username:
-        try:
-            handle = normalize_username(username)
-        except ValidationError:
-            return invalid("Use 3–30 letters (a–z), numbers or underscores.")
-        db.refresh(owner, with_for_update=True)
-        if owner.username and owner.username != handle:
-            raise HTTPException(409, "You already chose a username. Open Profile to check it.")
-        owner.username = handle
-        try:
-            db.flush()
-        except IntegrityError:
-            db.rollback()
-            return invalid("That username is taken. Choose another.", 409)
-        return continue_after_login(request, db, owner)
-    if username:
-        return RedirectResponse("/plans", 303)
     try:
-        owner.display_name = TypeAdapter(DisplayName).validate_python(display_name) or None
+        name = TypeAdapter(FullName).validate_python(full_name)
     except ValidationError:
-        return invalid("Use at most 80 characters on one line.")
+        return invalid("full_name", "Enter your name on one line, up to 80 characters.")
+    try:
+        handle = normalize_username(username)
+    except ValidationError:
+        return invalid("username", "Use 3–30 letters (a–z), numbers or underscores.")
+
+    if handle != owner.username:
+        # Invitations use only the active handle. A saved copy must never address a stranger.
+        claim = insert(UsernameClaim).values(username=handle, account_id=owner.id)
+        db.execute(claim.on_conflict_do_nothing(index_elements=[UsernameClaim.username]))
+        if db.get_one(UsernameClaim, handle).account_id != owner.id:
+            return invalid("username", "That username is taken. Choose another.", 409)
+
+    first = not owner.full_name
+    owner.full_name = name
+    owner.display_name = None
+    owner.username = handle
+    if first:
+        return continue_after_login(request, db, owner)
     db.commit()
     return RedirectResponse("/profile?saved=1", 303)

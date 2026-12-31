@@ -38,3 +38,11 @@ def username(client: TestClient) -> str:
     field = BeautifulSoup(client.get("/profile").text, "html.parser").select_one("#username")
     assert field
     return str(field["value"])
+
+
+def removal(client: TestClient, plan: str) -> tuple[str, dict[str, str]]:
+    page = client.get(plan + "/share")
+    target = BeautifulSoup(page.text, "html.parser").select_one("#people form")
+    assert target
+    path = str(target["action"])
+    return path, form(page, path)

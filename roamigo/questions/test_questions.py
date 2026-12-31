@@ -57,7 +57,7 @@ def test_r15_school_permissions_and_publication(
     assert retry.status_code == 409 and "Changed" in retry.text
     assert "Student Sam" not in retry.text and f'href="{read}"' in retry.text
     assert "Student Sam &lt;script&gt;" in other_client.get(read).text
-    assert "Asked by @jin" in other_client.get(read).text
+    assert "Asked by Jin Lee" in other_client.get(read).text
     assert client.get(plan).text.count("Student Sam &lt;script&gt;") == 1
     review = review_url(client, plan)
     assert other_client.get(review).status_code == 404
@@ -77,7 +77,7 @@ def test_r15_school_permissions_and_publication(
     closed = guest.post(ask, data=pending)
     assert closed.status_code == 403 and "Bus?" in closed.text
     public = other_client.get(read).text
-    assert "Student Sam" in public and "@maya" in public and "Pack a sandwich." in public
+    assert "Student Sam" in public and "Maya Lee" in public and "Pack a sandwich." in public
     assert "Bring lunch?" not in public and "Ask a question" not in public
     assert client.post(review, data=post | {"action": "withdraw"}).status_code == 303
     assert "Pack a sandwich." not in guest.get(read).text
@@ -87,7 +87,7 @@ def test_r15_school_permissions_and_publication(
     assert not db.scalar(select(Question).where(Question.plan_id == int(plan.split("/")[-1])))
 
 
-def test_r16_stale_answer_and_rotated_grant(client: TestClient, guest: TestClient) -> None:
+def test_r16_stale_answer_and_link_closure(client: TestClient, guest: TestClient) -> None:
     plan, read = share(client, guest)
     change(client, plan, "save", questions="on")
     ask = read + "/ask"
@@ -113,16 +113,13 @@ def test_r16_stale_answer_and_rotated_grant(client: TestClient, guest: TestClien
     assert guest.post(ask, data=pending).status_code == 303
     second = review_url(client, plan)
     assert second != review
-    change(client, plan, "replace")
-    assert guest.post(ask, data=pending).status_code == 404
-    assert client.post(second, data=post).status_code == 409
-    assert join(guest, link(client, plan + "/share")) == read
-    page = guest.get(read).text
-    assert "Ask a question" in page and "Old public answer" not in page
-    change(client, plan, "save", questions="on")
-    assert guest.post(ask, data=pending).status_code == 404
-    assert "Old public answer" not in guest.get(read).text
-    assert "Old public answer" in client.get(plan).text
+    change(client, plan, "revoke")
+    assert guest.post(ask, data=pending).status_code == 303
+    assert client.post(second, data=post | form(client.get(second))).status_code == 303
+    assert "Old public answer" in guest.get(read).text
+    change(client, plan, "issue", questions="on")
+    assert guest.get(link(client, plan + "/share")).headers["location"] == read
+    assert guest.get(read).text.count("Old public answer") == 2
 
 
 def test_answer_and_dismiss_serialize(client: TestClient, guest: TestClient) -> None:
@@ -147,7 +144,6 @@ def test_earlier_private_messages_stay_private(
     plan, read = share(client, guest)
     old = Question(
         plan_id=int(plan.split("/")[-1]),
-        generation=1,
         submission_id=uuid4(),
         message="Earlier private text",
     )

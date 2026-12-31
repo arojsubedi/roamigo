@@ -11,7 +11,7 @@ from roamigo.db import Base
 class Question(Base):
     __tablename__ = "questions"
     __table_args__ = (
-        UniqueConstraint("plan_id", "generation", "submission_id"),
+        UniqueConstraint("plan_id", "submission_id"),
         CheckConstraint(
             "(answer IS NULL) = (answered_at IS NULL)",
             name="complete_answer",
@@ -22,9 +22,8 @@ class Question(Base):
     plan_id: Mapped[int] = mapped_column(ForeignKey("plans.id", ondelete="CASCADE"))
     author_id: Mapped[int | None] = mapped_column(ForeignKey("accounts.id"))
     asker = column_property(
-        select(Account.username).where(Account.id == author_id).scalar_subquery()
+        select(Account.full_name).where(Account.id == author_id).scalar_subquery()
     )
-    generation: Mapped[int]
     submission_id: Mapped[UUID]
     message: Mapped[str]
     submitted_at: Mapped[datetime] = mapped_column(
@@ -33,4 +32,5 @@ class Question(Base):
     topic: Mapped[str | None]
     answer: Mapped[str | None]
     answered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    archived: Mapped[bool] = mapped_column(default=False, server_default="false")
     closed: Mapped[bool] = mapped_column(default=False)

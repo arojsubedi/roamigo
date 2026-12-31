@@ -62,7 +62,7 @@ SignedIn = Annotated[Account, Depends(require_account)]
 
 def require_profile(request: Request, db: DB) -> Account:
     account = require_account(request, db)
-    if not account.username:
+    if not account.username or not account.full_name:
         if request.method == "GET":
             raise HTTPException(303, headers={"Location": "/profile"})
         raise HTTPException(403, "Complete your profile before continuing.")

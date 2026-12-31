@@ -86,7 +86,10 @@ def signed_in(app: FastAPI, prefix: str, *, complete: bool = True) -> TestClient
         finally:
             app.state.auth = original
     if complete:
-        data = form(client.get("/profile")) | {"username": prefix + uuid4().hex[:12]}
+        data = form(client.get("/profile")) | {
+            "username": prefix + uuid4().hex[:12],
+            "full_name": prefix.title() + " Lee",
+        }
         assert client.post("/profile", data=data).headers["location"] == "/plans"
     return client
 

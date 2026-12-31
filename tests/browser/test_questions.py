@@ -65,7 +65,7 @@ def test_r16_yellowstone_meeting_change(
     owner.get_by_label("Start time").fill("09:15")
     owner.get_by_role("button", name="Save changes").click()
     owner.get_by_role("link", name="Answer", exact=True).click()
-    expect(owner.get_by_text("Asked by @jin", exact=False)).to_be_visible()
+    expect(owner.get_by_text("Asked by Jin Lee", exact=False)).to_be_visible()
     owner.get_by_label("Your answer").fill(
         "Yes, breakfast starts at 09:15. We’ll still reach the geyser by 10:00."
     )
@@ -78,7 +78,7 @@ def test_r16_yellowstone_meeting_change(
     expect(reader.locator(".item").first).to_contain_text("09:15–10:00")
     expect(reader.get_by_text("Meet by the fireplace in the lobby.")).to_be_visible()
     expect(reader.get_by_role("heading", name="Old Faithful")).to_be_visible()
-    assert "My bus is late" in reader.content() and "@maya" in reader.content()
+    assert "My bus is late" in reader.content() and "Maya Lee" in reader.content()
     reader.get_by_role("link", name="Questions & answers").click()
     expect(reader.get_by_text("Yes, breakfast starts", exact=False)).to_be_in_viewport()
     stamp = reader.locator("[data-instant]").last
@@ -126,7 +126,7 @@ def test_r15_teacher_controls_publication(
     student.reload()
     expect(student.get_by_text("Outside the library.")).to_be_visible()
     expect(student.get_by_role("link", name="Ask a question")).to_have_count(0)
-    assert "Alex" in student.content() and "Asked by @jin" in student.content()
+    assert "Alex" in student.content() and "Asked by Jin Lee" in student.content()
     teacher.get_by_role("link", name="Back to plan").click()
     teacher.get_by_role("link", name="Manage answer").click()
     teacher.get_by_role("button", name="Withdraw answer").click()

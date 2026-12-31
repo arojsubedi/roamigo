@@ -11,7 +11,7 @@ from roamigo.plans.models import Item
 from roamigo.settings import Settings
 from roamigo.sharing.models import Share
 from roamigo.suggestions.models import Idea
-from tests.helpers import change, form, join, link, username
+from tests.helpers import change, form, join, link, removal, username
 
 
 @pytest.fixture
@@ -46,7 +46,7 @@ def test_private_idea_and_date_changes(
     assert "Tea on Sunday" not in guest.get(reader).text
     organizer = client.get(plan + "?day=all").text
     assert organizer.count("Tea on Sunday") == 1
-    assert username(guest) in organizer and "Forged" not in organizer
+    assert "Jin Lee" in organizer and username(guest) not in organizer and "Forged" not in organizer
 
     stale = {**form(guest.get(sunday)), "message": "Extra blankets"}
     edit = plan + "/edit"
@@ -72,7 +72,8 @@ def test_private_idea_and_date_changes(
     assert closed.status_code == 403
     assert "Suggestions are closed" in closed.text and "Coffee" in closed.text
     change(client, plan, "save", suggestions="on")
-    change(client, plan, "replace")
+    path, payload = removal(client, plan)
+    assert client.post(path, data=payload).status_code == 303
     assert guest.post(send, data=pending).status_code == 404
     revoked = guest.post(send, data=original | {"message": "Correction"})
     assert revoked.status_code == 404 and "Correction" not in revoked.text
@@ -114,8 +115,7 @@ def test_revocation_and_submission_serialize(
     plan, reader = shared
     send = f"{reader}/suggest"
     draft = {**form(guest.get(send)), "message": "Tea"}
-    sharing = plan + "/share"
-    revoke = {**form(client.get(sharing)), "action": "revoke"}
+    sharing, revoke = removal(client, plan)
     with ThreadPoolExecutor(max_workers=2) as pool:
         withdrawal = pool.submit(client.post, sharing, data=revoke)
         pending = pool.submit(guest.post, send, data=draft)
@@ -417,7 +417,8 @@ def test_stop_suggestion_scope_and_permissions(client: TestClient, guest: TestCl
     change(client, plan, "save", suggestions="on")
     assert guest.post(send, data=draft).status_code == 303
     assert "Review change" in client.get(plan).text
-    change(client, plan, "replace")
+    path, payload = removal(client, plan)
+    assert client.post(path, data=payload).status_code == 303
     assert guest.post(send, data=draft).status_code == 404
     delete = plan + "/delete"
     assert client.post(delete, data=form(client.get(delete))).status_code == 303

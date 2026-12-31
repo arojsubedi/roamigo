@@ -18,10 +18,14 @@ if (account) {
 function installSharing() {
   const copyName = main.querySelector("[data-copy-username]");
   if (copyName) {
-    copyName.hidden = false;
+    const field = main.querySelector("#username");
+    const status = main.querySelector("#copy-status");
+    field.oninput = () => {
+      copyName.hidden = field.value !== copyName.dataset.copyUsername;
+      status.textContent = "";
+    };
+    field.oninput();
     copyName.onclick = async () => {
-      const field = main.querySelector("#username");
-      const status = main.querySelector("#copy-status");
       try {
         await navigator.clipboard.writeText(field.value);
         status.textContent = "Username copied.";
@@ -37,7 +41,7 @@ function installSharing() {
     member.onkeydown = event => {
       if (event.key === "Enter" && !event.isComposing) {
         event.preventDefault();
-        permissions.requestSubmit(permissions.querySelector('[value="add"]'));
+        permissions.requestSubmit(permissions.querySelector('[value="invite"]'));
       }
     };
     permissions.oninput = () => {
@@ -141,8 +145,7 @@ if (main.querySelector("article [role=status], [data-permissions] [role=status]"
   const url = new URL(location.href);
   url.searchParams.delete("asked");
   url.searchParams.delete("sent");
-  url.searchParams.delete("added");
-  url.searchParams.delete("removed");
+  url.searchParams.delete("invited");
   history.replaceState(history.state, "", url);
 }
 

@@ -21,7 +21,7 @@ def test_r13_empty_home_starter_is_editable_and_private(owner_page: Page) -> Non
     expect(page.get_by_role("heading", name="Try a starting point")).to_have_count(0)
     page.get_by_label("Account menu").click()
     page.get_by_role("link", name="Profile").click()
-    page.get_by_label("Display name").fill("Maya")
+    page.get_by_label("Full name").fill("Maya")
     page.get_by_role("button", name="Save changes").click()
     expect(page.get_by_text("Profile saved.")).to_be_visible()
 

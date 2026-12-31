@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from roamigo.accounts.auth import require_profile
 from roamigo.accounts.models import Account
 from roamigo.plans.models import Plan
-from roamigo.sharing.models import Share, SharedAccess
+from roamigo.sharing.models import Membership, Share
 
 
 def _serializer(request: Request) -> URLSafeSerializer:
@@ -43,7 +43,7 @@ def exchange(request: Request, db: Session, token: str) -> RedirectResponse:
 
 def continue_after_login(request: Request, db: Session, account: Account) -> RedirectResponse:
     session = request.state.session
-    if not account.username:
+    if not account.username or not account.full_name:
         db.commit()
         return RedirectResponse("/profile", 303)
     plan_id = session.data.get("invitation")
@@ -62,10 +62,10 @@ def continue_after_login(request: Request, db: Session, account: Account) -> Red
         session.data.pop("generation", None)
         db.commit()
         raise HTTPException(404)
-    access = db.get(SharedAccess, (account.id, plan.id))
+    access = db.get(Membership, (account.id, plan.id))
     if plan.owner_id == account.id:
         destination = f"/plans/{plan.id}"
-    elif access and access.allows(share):
+    elif access and access.status == "joined":
         destination = f"/read/{plan.id}"
     else:
         db.commit()
@@ -82,7 +82,7 @@ def reader_plan(
     account = require_profile(request, db)
     plan = db.get(Plan, plan_id, with_for_update=lock)
     share = db.get(Share, plan_id)
-    grant = db.get(SharedAccess, (account.id, plan_id))
-    if not plan or not share or not grant or not grant.allows(share):
+    grant = db.get(Membership, (account.id, plan_id))
+    if not plan or not share or not grant or grant.status != "joined":
         raise HTTPException(404)
     return plan, share

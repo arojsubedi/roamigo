@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from sqlalchemy import ForeignKey
+from sqlalchemy import CheckConstraint, ForeignKey, String, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from roamigo.db import Base
@@ -30,18 +30,17 @@ class ShareChange(Base):
     action: Mapped[str]
 
 
-class SharedAccess(Base):
-    """Direct access has no generation. Link access expires on rotation."""
-
+class Membership(Base):
     __tablename__ = "shared_access"
+    __table_args__ = (
+        CheckConstraint("status IN ('invited','joined','removed')", name="membership_status"),
+    )
 
     account_id: Mapped[int] = mapped_column(
         ForeignKey("accounts.id", ondelete="CASCADE"), primary_key=True
     )
     plan_id: Mapped[int] = mapped_column(
-        ForeignKey("plans.id", ondelete="CASCADE"), primary_key=True
+        ForeignKey("plans.id", ondelete="CASCADE"), primary_key=True, index=True
     )
-    generation: Mapped[int | None]
-
-    def allows(self, share: Share) -> bool:
-        return self.generation is None or (share.active and self.generation == share.generation)
+    status: Mapped[str] = mapped_column(String(10))
+    token: Mapped[UUID] = mapped_column(unique=True, server_default=text("gen_random_uuid()"))

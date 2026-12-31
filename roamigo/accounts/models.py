@@ -18,7 +18,16 @@ class Account(Base):
     subject: Mapped[UUID] = mapped_column(unique=True)
     email: Mapped[str]
     username: Mapped[str | None] = mapped_column(String(30), unique=True)
+    full_name: Mapped[str | None] = mapped_column(String(80))
     display_name: Mapped[str | None] = mapped_column(String(80))
+
+
+class UsernameClaim(Base):
+    """Retired usernames can be reclaimed only by the same account."""
+
+    __tablename__ = "username_claims"
+    username: Mapped[str] = mapped_column(String(30), primary_key=True)
+    account_id: Mapped[int] = mapped_column(ForeignKey("accounts.id", ondelete="CASCADE"))
 
 
 class BrowserSession(Base):

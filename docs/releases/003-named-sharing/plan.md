@@ -1,17 +1,14 @@
-# Named participation and itinerary dates
+# Plan membership and itinerary dates
 
-## Journey
+1. Verify email, then collect one full name and a unique, editable @username. Show names in the plan and use usernames to address invitations. Require confirmation before displaying any previously private name. Resolve attribution from the account on every read.
+2. Let the organizer set questions and private suggestions independently at any time. Both start off. Invite an exact username or open an invitation link. Both routes lead to the same join page. Only joined members can read the schedule, see the group or contribute.
+3. Show pending invitations separately from joined plans on My plans. Show the organizer, participants and their names under People. Link closure stops new joins through that link. It leaves people, discussions and permissions in place.
+4. Members can leave and join again. Removing a member blocks that account from using links until the organizer invites them again. Keep existing questions, answers and private suggestions with their original audience. Only the organizer edits the itinerary and answers questions.
+5. Keep the weekday and date fixed on day-specific additions. Bound all editable dates to the current inclusive range and support unscheduled items.
 
-1. After email verification choose one permanent, unique @username. Show it with a copy action in Profile. Keep email and optional display name private.
-2. In Share, the organizer chooses whether participants can ask questions and send private suggestions. Both start off. Add someone by exact username without creating a link, or create a link that allows signed-in people to join. Show the plan title and organizer before joining. Only the owner edits the schedule.
-3. List joined and directly shared plans under Shared with me across devices. Show the organizer who has access and how. Removing someone cannot prevent rejoining with an active link. Replacing or stopping the link removes link-based access and archives the previous discussion. Direct access and the plan’s participation settings persist.
-4. Show questions immediately to everyone with access. Attribute the original question and organizer answer by username. The owner can dismiss or withdraw a thread. Only the organizer sees suggestions and their authors. Explain visibility before submission.
-5. Adding from a day shows the weekday and date as fixed context. From All days or when moving or reviewing an item, offer only dates within the current inclusive range. Preserve unscheduled items. Show the weekday in the suggestion form even for empty days.
+## Verification
 
-## Implementation and verification
-
-- Enforce username uniqueness in PostgreSQL. Require a completed profile, rotate sessions and carry only validated invitation references through sign-in. Test duplicate names, anonymous denial, logout, forwarding and rotation during onboarding.
-- Bind access to account and plan. A direct grant has no link generation. Recheck access on every read and write. Serialize permission changes and joins with the plan lock. Test all permission combinations, stale forms, retries, mixed access and a questions-only school plan.
-- Bind contributions and retries to authenticated accounts. Never publish previously private questions. Verify with two readers and an owner, including forged names and unauthorized replies.
-- Apply calendar constraints to direct and reviewed changes. Test boundaries, conflicting posted dates, range changes and no-script forms. Preserve corrected drafts, conflict checks and in-place day switching.
-- Exercise migrations and the browser journey at phone and desktop widths. Review accessibility, CI and security annotations.
+- Exercise sign-in from a link, one-time profile completion, profile edits, conflicting usernames and name changes on earlier contributions. Never publish an earlier private question or unconfirmed name.
+- Check invitations, retries, stale links, declining, leaving, removal, new invitations and competing writes under the plan lock. Verify denial at the server and on return to the tab.
+- Test a questions-only school trip and a group with private suggestions. Check permission changes before and after joining, including an open draft.
+- Verify migrations with populated data, review rendered mobile and desktop forms, and run the browser suite, CI and security checks.

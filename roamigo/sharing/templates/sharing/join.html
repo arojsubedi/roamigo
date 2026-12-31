@@ -3,15 +3,16 @@
 {% block content %}
 <section class="stack narrow" data-editor data-source="{{ request.url.path }}">
   <header>
-    <p class="eyebrow">Invitation{% if organizer %} from @{{ organizer }}{% endif %}</p>
+    <p class="eyebrow">Plan invitation</p>
     <h1>{{ title }}</h1>
+    <p>Organized by {{ organizer or 'the plan owner' }}</p>
   </header>
-  <p>Join as @{{ request.state.account.username }} to see the itinerary in My plans. The organizer will see your username.</p>
+  <p>Join as <strong>{{ request.state.account.full_name }}</strong> to see the itinerary. Everyone on the plan will see your name.</p>
   <form method="post" class="actions" data-save>
     {{ csrf_input(request) }}
-    <input type="hidden" name="generation" value="{{ generation }}">
-    <button class="button">Join plan</button>
-    <a href="/plans">Not now</a>
+    <input type="hidden" name="invitation" value="{{ invitation }}">
+    <button class="button" name="decision" value="join">Join plan</button>
+    <button class="text-button" name="decision" value="decline">{{ 'Decline' if personal else 'Not now' }}</button>
   </form>
 </section>
 {% endblock %}

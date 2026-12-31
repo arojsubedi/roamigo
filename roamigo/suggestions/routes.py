@@ -51,7 +51,6 @@ def compose_form(
     request: Request,
     db: Session,
     plan: Plan,
-    generation: int,
     day: date | None,
     values: dict[str, str],
     status: int = 200,
@@ -79,7 +78,6 @@ def compose_form(
         reader=True,
         plan_id=plan.id,
         title=plan.title,
-        generation=generation,
         day=None if stale else day,
         stale=stale,
         choices=choices,
@@ -93,15 +91,13 @@ def compose(request: Request, db: DB, plan_id: int, day: date | None = None) -> 
     plan, share = reader_plan(request, db, plan_id)
     if not share.suggestions:
         raise HTTPException(403, "Suggestions are closed.")
-    return compose_form(request, db, plan, share.generation, day, {"submission_id": str(uuid4())})
+    return compose_form(request, db, plan, day, {"submission_id": str(uuid4())})
 
 
 @router.post("/read/{plan_id}/suggest")
 def send(request: Request, db: DB, plan_id: int, form: FormData) -> Response:
     limit(request, db, "suggest", 30)
     plan, share = reader_plan(request, db, plan_id, lock=True)
-    if form.get("generation") != str(share.generation):
-        raise HTTPException(404)
     if not share.suggestions:
         return render(
             request,
@@ -125,12 +121,11 @@ def send(request: Request, db: DB, plan_id: int, form: FormData) -> Response:
         if "message" in errors and not form.get("message", "").strip():
             errors["message"] = "Enter an idea."
         day = date.fromisoformat(form["day"]) if form.get("day") else None
-        return compose_form(request, db, plan, share.generation, day, form, 422, errors)
+        return compose_form(request, db, plan, day, form, 422, errors)
 
     receipt = db.scalar(
         select(Idea).where(
             Idea.plan_id == plan.id,
-            Idea.generation == share.generation,
             Idea.submission_id == draft.submission_id,
         )
     )
@@ -162,17 +157,15 @@ def send(request: Request, db: DB, plan_id: int, form: FormData) -> Response:
             )
         return redirect
     if draft.day and not plan.in_range(draft.day):
-        return compose_form(request, db, plan, share.generation, draft.day, form, 409)
+        return compose_form(request, db, plan, draft.day, form, 409)
     if draft.item_id is not None:
         target = find_item(db, plan, draft.item_id)
         if not target or target.day != draft.day or (draft.day is None and plan.start_date):
-            return compose_form(request, db, plan, share.generation, draft.day, form, 409)
+            return compose_form(request, db, plan, draft.day, form, 409)
     db.add(
         Idea(
             plan_id=plan.id,
-            generation=share.generation,
             author_id=request.state.account.id,
-            sender=request.state.account.username,
             submitted_item_id=draft.item_id,
             **draft.model_dump(),
         )

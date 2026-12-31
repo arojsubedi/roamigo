@@ -25,6 +25,7 @@ def sign_in(page: Page, email: str, previous: str = "", invitation: str = "") ->
                     page.get_by_label("One-time code").fill(code[0])
                     page.get_by_role("button", name="Sign in").click()
                     if not previous:
+                        page.get_by_label("Full name").fill("Elena Chen")
                         page.get_by_label("Username").fill("user_" + email[:8])
                         page.get_by_role("button", name="Continue").click()
                     if invitation:
@@ -83,7 +84,7 @@ def test_invitation_survives_login_and_profile_setup(
     reader = browser.new_page(base_url=base_url, viewport={"width": 320, "height": 780})
     original = sign_in(reader, email, invitation=invitation)
     expect(reader.get_by_role("heading", name="Yellowstone camp")).to_be_visible()
-    expect(reader.get_by_text("Invitation from @maya", exact=False)).to_be_visible()
+    expect(reader.get_by_text("Organized by Maya Lee", exact=False)).to_be_visible()
     reader.get_by_role("button", name="Join plan").click()
     expect(reader.get_by_role("link", name="Ask a question")).to_be_visible()
     reader.close()

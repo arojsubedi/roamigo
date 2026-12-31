@@ -4,7 +4,7 @@ from uuid import UUID, uuid4
 from fastapi import APIRouter, Form, HTTPException, Request, Response
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, ValidationError
-from sqlalchemy import delete, select
+from sqlalchemy import select
 
 from roamigo.accounts.auth import Owner, limit, normalize_username
 from roamigo.accounts.models import Account
@@ -14,7 +14,7 @@ from roamigo.plans.service import owned_plan
 from roamigo.plans.views import day_query, render_plan
 from roamigo.questions.views import shared_questions
 from roamigo.sharing.access import exchange, link, reader_plan
-from roamigo.sharing.models import Share, ShareChange, SharedAccess
+from roamigo.sharing.models import Membership, Share, ShareChange
 from roamigo.ui import render
 
 router = APIRouter()
@@ -23,7 +23,7 @@ router = APIRouter()
 class Change(BaseModel):
     submission_id: UUID
     generation: int
-    action: Literal["issue", "save", "replace", "revoke", "add", "remove"]
+    action: Literal["issue", "save", "revoke", "invite"]
     questions: bool = False
     suggestions: bool = False
     previous: int
@@ -49,10 +49,10 @@ def manage(
     error: str = "",
 ) -> Response:
     members = db.execute(
-        select(Account.username, SharedAccess.generation)
-        .join(SharedAccess, SharedAccess.account_id == Account.id)
-        .where(SharedAccess.plan_id == plan.id)
-        .order_by(Account.username)
+        select(Account.full_name, Account.username, Membership.status, Membership.token)
+        .join(Membership, Membership.account_id == Account.id)
+        .where(Membership.plan_id == plan.id, Membership.status != "removed")
+        .order_by(Membership.status.desc(), Account.full_name, Account.id)
     ).all()
     return render(
         request,
@@ -74,50 +74,44 @@ def manage(
 def change(
     request: Request, plan_id: int, owner: Owner, db: DB, change: Annotated[Change, Form()]
 ) -> Response:
-    if change.action == "add":
-        limit(request, db, "add-member", 30)
+    if change.action == "invite":
+        limit(request, db, "invite", 30)
     plan = owned_plan(db, owner.id, plan_id, lock=True)
+    share = db.get(Share, plan.id)
     action = change.action
-    destination = f"/plans/{plan.id}/share{day_query(request, plan)}"
-    if action in {"add", "remove"}:
-        destination += ("&" if "?" in destination else "?") + (
-            "added=1" if action == "add" else "removed=1"
-        )
-    redirect = RedirectResponse(destination, 303)
-    configurable = action in {"issue", "save", "add"}
-    receipt_key = str(action)
-    if configurable:
-        receipt_key += f":{int(change.questions)}{int(change.suggestions)}"
-    share = db.get(Share, plan_id)
-    if action in {"save", "issue"} and change.username.strip():
-        return manage(
-            request, db, plan, share, change, "Add this person first or clear the username."
-        )
-    if action in {"add", "remove"}:
+    query = day_query(request, plan)
+    if action == "invite":
+        query += ("&" if query else "?") + "invited=1"
+    destination = RedirectResponse(f"/plans/{plan.id}/share{query}", 303)
+    key = f"{action}:{int(change.questions)}{int(change.suggestions)}"
+    if action == "invite":
         try:
             username = normalize_username(change.username)
         except ValidationError:
             return manage(
                 request, db, plan, share, change, "Enter a username, for example @river_22."
             )
-        receipt_key += f":{username}"
-    receipt = db.get(ShareChange, (plan_id, change.submission_id))
-    if receipt:
-        if receipt.action != receipt_key or receipt.generation != change.generation:
-            raise HTTPException(409, "This form has already been used. Reopen sharing.")
-        return redirect
-
-    if share is None:
-        share = Share(
-            plan_id=plan_id, generation=0, active=False, suggestions=False, questions=False
+        key += f":{username}"
+    elif change.username.strip():
+        return manage(
+            request, db, plan, share, change, "Send this invitation first or clear the username."
         )
-        db.add(share)
-    if share.generation != change.generation or permissions(share) != change.previous:
-        raise HTTPException(409, "Access changed. Reopen sharing to check the current settings.")
+    receipt = db.get(ShareChange, (plan.id, change.submission_id))
+    if receipt:
+        if receipt.action != key or receipt.generation != change.generation:
+            raise HTTPException(409, "This form was already used. Reopen sharing.")
+        return destination
+    generation = share.generation if share else 0
+    if generation != change.generation or permissions(share) != change.previous:
+        raise HTTPException(409, "Sharing changed. Reopen sharing to check the current settings.")
 
-    if action in {"add", "remove"}:
-        person = db.scalar(select(Account.id).where(Account.username == username))
-        if not person or person == owner.id:
+    if action == "invite":
+        target = db.scalar(
+            select(Account.id)
+            .where(Account.username == username, Account.id != owner.id)
+            .with_for_update()
+        )
+        if not target:
             return manage(
                 request,
                 db,
@@ -126,48 +120,86 @@ def change(
                 change,
                 "Check the username. Enter someone else’s exact @username.",
             )
-        access = db.get(SharedAccess, (person, plan.id))
-        if action == "remove":
-            if not access:
-                raise HTTPException(409)
-            db.delete(access)
-        elif not access:
-            db.add(SharedAccess(account_id=person, plan_id=plan.id))
-        elif access.generation is None:
+        membership = db.get(Membership, (target, plan.id))
+        if membership and membership.status != "removed":
             return manage(
-                request, db, plan, share, change, "This person already has direct access."
+                request, db, plan, share, change, "This person is already invited or on the plan."
             )
+        if membership:
+            membership.status = "invited"
+            membership.token = uuid4()
         else:
-            access.generation = None
-    elif action == "issue":
-        if share.active:
-            raise HTTPException(409)
-        share.active = True
-    elif action in {"replace", "revoke"}:
+            db.add(Membership(plan_id=plan.id, account_id=target, status="invited"))
+
+    if not share:
+        share = Share(plan_id=plan.id, generation=1, active=False)
+        db.add(share)
+    if action == "revoke":
         if not share.active:
             raise HTTPException(409)
         share.generation += 1
-        share.active = action == "replace"
-        db.execute(
-            delete(SharedAccess).where(
-                SharedAccess.plan_id == plan.id, SharedAccess.generation.is_not(None)
-            )
-        )
-    if not share.generation:
-        share.generation = 1
-    if configurable:
-        share.suggestions = change.suggestions
+        share.active = False
+    else:
+        if action == "issue":
+            if share.active:
+                raise HTTPException(409)
+            share.active = True
         share.questions = change.questions
+        share.suggestions = change.suggestions
     db.add(
         ShareChange(
-            plan_id=plan_id,
+            plan_id=plan.id,
             submission_id=change.submission_id,
             generation=change.generation,
-            action=receipt_key,
+            action=key,
         )
     )
     db.commit()
-    return redirect
+    return destination
+
+
+@router.post("/plans/{plan_id}/people/{token}/remove")
+def remove(request: Request, plan_id: int, token: UUID, owner: Owner, db: DB) -> Response:
+    plan = owned_plan(db, owner.id, plan_id, lock=True)
+    member = db.scalar(
+        select(Membership).where(Membership.plan_id == plan.id, Membership.token == token)
+    )
+    if not member:
+        raise HTTPException(404)
+    member.status = "removed"
+    db.commit()
+    return RedirectResponse(f"/plans/{plan.id}/share{day_query(request, plan)}", 303)
+
+
+@router.get("/read/{plan_id}/people")
+def people(request: Request, plan_id: int, db: DB) -> Response:
+    plan, _ = reader_plan(request, db, plan_id)
+    members = db.execute(
+        select(Account.full_name, Membership.account_id, Membership.token)
+        .join(Membership, Account.id == Membership.account_id)
+        .where(Membership.plan_id == plan.id, Membership.status == "joined")
+        .order_by(Account.full_name, Account.id)
+    ).all()
+    return render(
+        request,
+        "sharing/people.html",
+        plan_id=plan.id,
+        title=plan.title,
+        organizer=db.scalar(select(Account.full_name).where(Account.id == plan.owner_id)),
+        members=members,
+        day_query=day_query(request, plan),
+    )
+
+
+@router.post("/read/{plan_id}/leave")
+def leave(request: Request, plan_id: int, db: DB, token: Annotated[UUID, Form()]) -> Response:
+    plan, _ = reader_plan(request, db, plan_id, lock=True)
+    member = db.get_one(Membership, (request.state.account.id, plan.id))
+    if member.token != token:
+        raise HTTPException(409)
+    db.delete(member)
+    db.commit()
+    return RedirectResponse("/plans", 303)
 
 
 @router.get("/s/{token}")
@@ -181,37 +213,56 @@ def enter(request: Request, db: DB, token: str) -> Response:
 def join(
     request: Request,
     plan_id: int,
-    owner: Owner,
+    participant: Owner,
     db: DB,
-    generation: Annotated[int | None, Form()] = None,
+    invitation: Annotated[str, Form()] = "",
+    decision: Annotated[Literal["join", "decline"], Form()] = "join",
 ) -> Response:
     posting = request.method == "POST"
     plan = db.get(Plan, plan_id, with_for_update=posting)
     share = db.get(Share, plan_id)
-    session = request.state.session
-    if not plan or not share or not share.active or owner.id == plan.owner_id:
+    if not plan or not share or participant.id == plan.owner_id:
         raise HTTPException(404)
-    access = db.get(SharedAccess, (owner.id, plan.id))
-    if access and access.allows(share):
+    membership = db.get(Membership, (participant.id, plan.id))
+    if membership and membership.status == "joined":
         return RedirectResponse(f"/read/{plan.id}", 303)
-    if (
-        session.data.get("invitation") != plan.id
-        or session.data.get("generation") != share.generation
+    session = request.state.session
+    if membership:
+        if membership.status != "invited":
+            raise HTTPException(404)
+        expected = str(membership.token)
+    elif (
+        share.active
+        and session.data.get("invitation") == plan.id
+        and session.data.get("generation") == share.generation
     ):
+        expected = str(share.generation)
+    else:
         raise HTTPException(404)
     if not posting:
         return render(
             request,
             "sharing/join.html",
             title=plan.title,
-            generation=share.generation,
-            organizer=db.scalar(select(Account.username).where(Account.id == plan.owner_id)),
+            invitation=expected,
+            personal=membership is not None,
+            organizer=db.scalar(select(Account.full_name).where(Account.id == plan.owner_id)),
         )
-    if generation != share.generation:
+    if invitation != expected:
         raise HTTPException(404)
-    db.add(SharedAccess(account_id=owner.id, plan_id=plan.id, generation=share.generation))
-    session.data.pop("invitation")
-    session.data.pop("generation")
+    if session.data.get("invitation") == plan.id:
+        session.data.pop("invitation", None)
+        session.data.pop("generation", None)
+    if decision == "decline":
+        if membership:
+            db.delete(membership)
+        db.commit()
+        return RedirectResponse("/plans", 303)
+    if membership:
+        membership.status = "joined"
+        membership.token = uuid4()
+    else:
+        db.add(Membership(account_id=participant.id, plan_id=plan.id, status="joined"))
     db.commit()
     return RedirectResponse(f"/read/{plan.id}", 303)
 

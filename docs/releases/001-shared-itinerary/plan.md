@@ -8,11 +8,11 @@ Each increment must run independently of later steps. The [specification](spec.m
 
 | Increment | Deliver | Verify |
 | --- | --- | --- |
-| 1. Private plan | Account creation, sign-in, recovery, My plans with starters, private profile, title-only creation and one unscheduled item | R1 and R13, cross-account denial, lost response on creation and restart with persisted data |
+| 1. Private plan | Account creation, sign-in, recovery, My plans with starters, profile completion, title-only creation and one unscheduled item | R1 and R13, cross-account denial, lost response on creation and restart with persisted data |
 | 2. Itinerary | Notes, dates, time ranges, overlap checks, day navigation, item changes, deletion and edit conflicts | R2–R4, R14 and owner cases in R7–R8 and R12. Test failed range changes and consistent times across viewers. |
-| 3. Shared reading | Issue, copy, replace and revoke links. Render the reader view and refresh it on return. | R5–R8 and R12 in separate owner and reader browsers. Check cache headers and redacted logs. |
-| 4. Optional suggestions | Plan setting, private submission, owner review, adoption and dismissal | R9–R11. Race dismissal against adoption and revocation against submission. Check reader privacy with suggestions on and off. |
-| 5. Questions | Attributed participant questions and organizer answers scoped to a link generation | R15–R16. Check stale answers, withdrawal and rotation. |
+| 3. Shared reading | Invite by username or link and manage membership. Render the reader view and refresh it on return. | R5–R8 and R12 in separate owner and reader browsers. Check cache headers and redacted logs. |
+| 4. Optional suggestions | Plan setting, private submission, owner review, adoption and dismissal | R9–R11. Race dismissal against adoption and removal against submission. Check reader privacy with suggestions on and off. |
+| 5. Questions | Attributed participant questions and organizer answers attached to the plan | R15–R16. Check stale answers, withdrawal and link closure. |
 | 6. Suggested changes | Let the owner apply a private idea to a scheduled or unscheduled item | R17–R18. Check retries, stale drafts, authorization and concurrent review. |
 | 7. Recover corrected drafts | Preserve a correction when a retry conflicts with a committed submission | Extend R7, R9, R12, R15 and R17–R18 with lost responses before and after commit, changed retries, private corrections, revoked access and no-script submissions. |
 
@@ -39,9 +39,9 @@ Compose pages in routes. Pass only authorized fields to templates. Keep simple r
 
 **Requests.** Use regular `def` routes and one session per request. Manage the engine through FastAPI lifespan. Validate editable form fields with Pydantic. On failure return field errors with safe input intact. On success commit before returning a 303 redirect. Roll back failures and close the session on completion.
 
-**Identity.** Select a maintained identity integration supporting verified email and recovery before building accounts. Rotate sessions on sign-in and invalidate them on sign-out. Require a unique normalized username before accessing plans. Derive ownership from the account. Scope every child lookup to its plan.
+**Identity.** Select a maintained identity integration supporting verified email and recovery before building accounts. Rotate sessions on sign-in and invalidate them on sign-out. Require a confirmed full name and a unique normalized username before accessing plans. Derive ownership from the account. Scope every child lookup to its plan.
 
-**Sharing.** Follow the [account and invitation flow](../003-named-sharing/plan.md) for R19–R20. Validate invitation tokens and redirect to clean URLs. Bind grants to accounts and check link generations on every request. Advance the generation when replacing or stopping a link. Keep direct access independent.
+**Sharing.** Follow the [account and invitation flow](../003-named-sharing/plan.md) for R19–R20. Validate invitation tokens and redirect to clean URLs. Check link versions only during invitation and join. Check account membership on every shared read and write. A new invitation or join invalidates earlier membership controls.
 
 **Writes.** Start the transaction before authorization. For changes to an existing plan, lock the plan before its children. Recheck permissions under lock, including the active grant and applicable participation setting for participant submissions.
 
@@ -51,7 +51,7 @@ Compose pages in routes. Pass only authorized fields to templates. Keep simple r
 
 **Calendar.** Store inclusive dates, local item dates, clock times and stable creation order. Normalize one date to equal endpoints. Store system timestamps in UTC. Clear dates and both times on stranded items within the confirmed range change. Under the plan lock, check the day's other timed items for conflicts on create, edit and adoption. Exclude only the edited item.
 
-**Questions.** Scope submissions and public answers to the current grant generation. Limit shared threads to named questions and omit dismissed or withdrawn entries. Serialize publishing, dismissal and withdrawal under the same plan lock as link changes. Question activity never advances the itinerary revision. Check it before publishing so a stale answer can be reviewed.
+**Questions.** Resolve names from account IDs and keep archived questions private. Limit shared threads to named questions and omit dismissed or withdrawn entries. Serialize publishing, dismissal and withdrawal under the same plan lock as link changes. Question activity never advances the itinerary revision. Check it before publishing so a stale answer can be reviewed.
 
 **Ideas.** Store the original optional date, text, sender account and review state. Derive placement from the current range at read time. Revalidate the target day at submission. Lock the open idea before settling it. Bind retries to the selected item and reviewed fields. Commit adoption and item creation or update together. Dismissal changes only review state.
 

@@ -49,10 +49,15 @@
         {{ plan_tool('edit', 'edit', 'Edit plan') }}
         {% if pending or answers %}<a class="text-button" href="#questions">{{ 'New questions' if pending else 'Questions' }}</a>{% endif %}
       </div>
-    {% elif answers %}
-      <a class="text-button" href="#questions">Questions &amp; answers</a>
-    {% elif questions_enabled %}
-      <a class="text-button" href="/read/{{ plan.id }}/ask">Ask a question</a>
+    {% else %}
+      <div class="actions">
+        <a class="text-button" data-keep-day href="/read/{{ plan.id }}/people{{ day_query }}">People</a>
+        {% if answers %}
+          <a class="text-button" href="#questions">Questions &amp; answers</a>
+        {% elif questions_enabled %}
+          <a class="text-button" href="/read/{{ plan.id }}/ask">Ask a question</a>
+        {% endif %}
+      </div>
     {% endif %}
   </header>
 

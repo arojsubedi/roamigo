@@ -1,0 +1,28 @@
+{% extends 'base.html' %}
+{% block back_link %}{{ back('/read/' ~ plan_id ~ day_query) }}{% endblock %}
+{% block title %}People · {{ title }}{% endblock %}
+{% block content %}
+<section class="stack narrow" data-refresh>
+  <header>
+    <p class="eyebrow">{{ title }}</p>
+    <h1>People</h1>
+  </header>
+  <ul class="plan-list people">
+    <li class="row"><strong>{{ organizer or 'Plan owner' }}</strong><span class="muted">Organizer</span></li>
+    {% for member in members %}
+      <li class="row">{{ member.full_name or 'Participant' }}{% if member.account_id == request.state.account.id %}<span class="muted">You</span>{% endif %}</li>
+    {% endfor %}
+  </ul>
+  <details>
+    <summary>Leave plan</summary>
+    <p>You’ll lose access to this plan. Your questions and suggestions will stay where you shared them.</p>
+    <form method="post" action="/read/{{ plan_id }}/leave" data-save>
+      {{ csrf_input(request) }}
+      {% for member in members if member.account_id == request.state.account.id %}
+        <input type="hidden" name="token" value="{{ member.token }}">
+      {% endfor %}
+      <button class="button danger">Leave plan</button>
+    </form>
+  </details>
+</section>
+{% endblock %}

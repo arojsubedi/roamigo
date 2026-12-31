@@ -8,7 +8,7 @@ from sqlalchemy import select
 from roamigo.accounts.auth import Owner
 from roamigo.db import DB
 from roamigo.questions.views import owner_questions
-from roamigo.sharing.models import Share, SharedAccess
+from roamigo.sharing.models import Membership
 from roamigo.suggestions.routes import owner_ideas
 from roamigo.ui import recover_draft, render
 
@@ -37,18 +37,15 @@ def my_plans(request: Request, db: DB, owner: Owner) -> Response:
         .where(Plan.owner_id == owner.id)
         .order_by(Plan.updated_at.desc(), Plan.id.desc())
     ).all()
-    shared = db.scalars(
+    memberships = (
         select(Plan)
-        .join(SharedAccess)
-        .join(Share, Share.plan_id == Plan.id)
-        .where(
-            SharedAccess.account_id == owner.id,
-            SharedAccess.generation.is_(None)
-            | (Share.active & (Share.generation == SharedAccess.generation)),
-        )
+        .join(Membership)
+        .where(Membership.account_id == owner.id)
         .order_by(Plan.updated_at.desc(), Plan.id.desc())
-    ).all()
-    return render(request, "plans/index.html", plans=plans, shared=shared)
+    )
+    shared = db.scalars(memberships.where(Membership.status == "joined")).all()
+    invitations = db.scalars(memberships.where(Membership.status == "invited")).all()
+    return render(request, "plans/index.html", plans=plans, shared=shared, invitations=invitations)
 
 
 @router.get("/new")

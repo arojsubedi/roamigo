@@ -17,12 +17,11 @@
   {% if stale %}
     <p role="alert" class="notice">That day is no longer in the plan. You can send your idea for the whole plan instead.</p>
   {% endif %}
-  <p>Only the organizer will see your suggestion and your username, @{{ request.state.account.username }}.</p>
+  <p>Only the organizer will see your suggestion and your name, {{ request.state.account.full_name }}.</p>
   <form method="post" action="/read/{{ plan_id }}/suggest" class="stack" data-save data-editor data-source="/read/{{ plan_id }}">
     {{ csrf_input(request) }}
     <input type="hidden" name="day" value="{{ day or '' }}">
     <input type="hidden" name="submission_id" value="{{ values.submission_id }}">
-    <input type="hidden" name="generation" value="{{ generation }}">
     {% if not stale and (choices or errors.item_id) %}
       <fieldset class="subjects">
         <legend>About{% if day %} · {{ day.strftime('%A, %B') }} {{ day.day }}, {{ day.year }}{% endif %}</legend>

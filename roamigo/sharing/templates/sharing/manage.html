@@ -10,7 +10,7 @@
 {% block content %}
 <section class="narrow stack" data-refresh data-sharing="{{ plan.revision }}:{{ share.generation if share else 0 }}:{{ permissions }}:{{ url is not none }}">
   <header>
-    <p class="eyebrow">Share plan</p>
+    <p class="eyebrow">People &amp; invitations</p>
     <h1>{{ plan.title }}</h1>
   </header>
   <form method="post" action="/plans/{{ plan.id }}/share{{ day_query }}" class="stack" data-save data-permissions>
@@ -18,36 +18,37 @@
     {% set settings = draft or share %}
     <fieldset class="subjects">
       <legend>Participation</legend>
-      <p class="muted">Only you can edit the itinerary. These choices apply to everyone you add or invite.</p>
+      <p class="muted">Only you can edit the itinerary. Choose what everyone else can do.</p>
       <div class="subject-list">
         <label>
           <input type="checkbox" name="questions" {% if settings and settings.questions %}checked{% endif %}>
-          <span>Ask questions<span class="muted">Everyone sees questions, answers and usernames.</span></span>
+          <span>Ask questions<span class="muted">Everyone sees questions, answers and names.</span></span>
         </label>
         <label>
           <input type="checkbox" name="suggestions" {% if settings and settings.suggestions %}checked{% endif %}>
           <span>Suggest changes<span class="muted">Only you see suggestions and who sent them.</span></span>
         </label>
       </div>
-      {% if share and share.generation %}
+      <div class="actions">
         <button class="text-button" name="action" value="save">Save permissions</button>
         <span class="muted" data-current>{{ ['View only', 'Questions only', 'Suggestions only', 'Questions and suggestions'][permissions] }}</span>
-      {% endif %}
+      </div>
     </fieldset>
     <div class="field">
-      <label for="member">Add by username</label>
+      <label for="member">Invite by username</label>
       <div class="actions member-entry">
         <input id="member" name="username" placeholder="@username" autocapitalize="none" autocomplete="off" spellcheck="false" value="{{ draft.username if draft else '' }}"
           {% if error %}aria-invalid="true" aria-describedby="member-error"{% endif %}>
-        <button class="button secondary" name="action" value="add">Add person</button>
+        <button class="button secondary" name="action" value="invite">Invite</button>
       </div>
-      {% if request.query_params.get('added') and not error %}<p role="status">Person added. <a href="#people">See who has access</a></p>{% endif %}
-      {% if request.query_params.get('removed') and not error %}<p role="status">Access removed.</p>{% endif %}
+      {% if request.query_params.get('invited') == '1' and not error %}
+        <p role="status">Invitation sent. <a href="#people">See people</a></p>
+      {% endif %}
       {% if error %}<p class="error" role="alert" id="member-error">{{ error }}</p>{% endif %}
     </div>
     {% if not url %}
       <div class="setting">
-        <h2>Invite by link</h2>
+        <h2>Invitation link</h2>
         <p>Anyone with the link can sign in and join, even if it’s forwarded.</p>
         <button class="button" name="action" value="issue">Create link</button>
       </div>
@@ -57,36 +58,40 @@
     <div class="field">
       <label for="share-url">Plan link</label>
       <p class="muted">Anyone with this link can sign in and join, even if it’s forwarded.</p>
-      <input id="share-url" type="url" value="{{ url }}" readonly>
-    </div>
-    <div class="actions">
-      <button type="button" class="button" data-copy>Copy link</button>
-      <button type="button" class="button secondary" data-share hidden>Share link</button>
-    </div>
-    <p role="status" id="share-status"></p>
-    <details class="setting">
-      <summary>Manage link access</summary>
-      <p>Replacing or stopping the link removes people who joined by link and archives questions and answers. People added directly keep access. Participation settings stay the same.</p>
-      <form method="post" class="actions" data-save>
+      <div class="actions member-entry">
+        <input id="share-url" type="url" value="{{ url }}" readonly>
+        <button type="button" class="button" data-copy>Copy link</button>
+        <button type="button" class="button secondary" data-share hidden>Share link</button>
+      </div>
+      <p role="status" id="share-status"></p>
+      <form method="post" data-save>
         {{ receipt() }}
-        <button class="button secondary" name="action" value="replace">Replace link</button>
-        <button class="button danger" name="action" value="revoke">Stop sharing by link</button>
+        <button class="text-button" name="action" value="revoke">Close invitation link</button>
+        <span class="muted">Current members keep access.</span>
       </form>
-    </details>
+    </div>
   {% endif %}
-  {% if members %}
-    <section class="setting" id="people">
-      <h2>People with access</h2>
-      {% if url %}<p class="muted">Removed people can rejoin with an active link.</p>{% endif %}
+  <section id="people">
+    <h2>People</h2>
+    <ul class="plan-list people">
+      <li class="row"><strong>{{ request.state.account.full_name }}</strong><span class="muted">Organizer · You</span></li>
       {% for member in members %}
-        <form method="post" class="row" data-save>
-          {{ receipt() }}
-          <input type="hidden" name="username" value="{{ member.username }}">
-          <span>@{{ member.username }} · {{ 'Direct' if member.generation is none else 'By link' }}</span>
-          <button class="text-button" name="action" value="remove" aria-label="Remove @{{ member.username }}">Remove</button>
-        </form>
+        {% set pending = member.status == 'invited' %}
+        <li>
+          <details>
+            <summary>
+              {{ ('@' ~ member.username) if pending else member.full_name or 'Participant' }}
+              <span class="muted">{{ 'Invited' if pending else '@' ~ member.username }}</span>
+            </summary>
+            <form method="post" action="/plans/{{ plan.id }}/people/{{ member.token }}/remove{{ day_query }}" data-save>
+              {% if not pending %}<p>They’ll lose access. Their questions and suggestions will stay. You can invite them back by username.</p>{% endif %}
+              {{ csrf_input(request) }}
+              <button class="button danger">{{ 'Cancel invitation' if pending else 'Remove from plan' }}</button>
+            </form>
+          </details>
+        </li>
       {% endfor %}
-    </section>
-  {% endif %}
+    </ul>
+  </section>
 </section>
 {% endblock %}

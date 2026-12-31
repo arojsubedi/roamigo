@@ -7,7 +7,7 @@
   {% for entry in pending %}
     {% set url = '/plans/' ~ plan.id ~ '/questions/' ~ entry.id %}
     <div class="question">
-      <p class="muted">Asked by @{{ entry.asker }} · {{ instant(entry.submitted_at) }}</p>
+      <p class="muted">Asked by {{ entry.asker or "Participant" }} · {{ instant(entry.submitted_at) }}</p>
       <p class="notes">{{ entry.message }}</p>
       <form method="post" action="{{ url }}" class="actions" data-save>
         {{ csrf_input(request) }}
@@ -18,11 +18,11 @@
   {% endfor %}
   {% for entry in answers %}
     <div class="question">
-      <p class="muted">Asked by @{{ entry.asker }} · {{ instant(entry.submitted_at) }}</p>
+      <p class="muted">Asked by {{ entry.asker or "Participant" }} · {{ instant(entry.submitted_at) }}</p>
       <h3 class="notes">{{ entry.message }}</h3>
       {% if entry.answer %}
         <p class="notes">{{ entry.answer }}</p>
-        <p class="muted">@{{ organizer }} · Organizer · {{ instant(entry.answered_at) }}</p>
+        <p class="muted">{{ organizer or "Organizer" }} · Organizer · {{ instant(entry.answered_at) }}</p>
       {% else %}
         <p class="muted">Awaiting an answer</p>
       {% endif %}
@@ -34,10 +34,10 @@
   {% endif %}
   {% if previous %}
     <details>
-      <summary>Previous links · Only you</summary>
+      <summary>Archived questions · Only you</summary>
       {% for entry in previous %}
         <div class="question">
-          {% if entry.asker %}<p class="muted">Asked by @{{ entry.asker }}</p>{% endif %}
+          {% if entry.asker %}<p class="muted">Asked by {{ entry.asker or "Participant" }}</p>{% endif %}
           <p class="notes">{{ entry.message }}</p>
           {% if entry.topic %}<h3>{{ entry.topic }}</h3>{% endif %}{% if entry.answer %}<p class="notes">{{ entry.answer }}</p>{% endif %}
         </div>

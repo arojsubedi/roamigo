@@ -60,7 +60,7 @@ def test_invalid_email_is_rate_limited(anonymous: TestClient) -> None:
         assert anonymous.post("/login", data=data).status_code == 429
 
 
-def test_profile_is_private_and_only_display_name_is_editable(
+def test_profile_edits_require_a_name_and_cannot_change_email(
     client: TestClient, other_client: TestClient, anonymous: TestClient, db: Session
 ) -> None:
     assert anonymous.get("/profile").headers["location"] == "/"
@@ -71,13 +71,13 @@ def test_profile_is_private_and_only_display_name_is_editable(
     owner = db.get(Account, session.account_id)
     assert owner is not None
     email = owner.email
-    csrf = form(profile)
-    assert client.post("/profile", data={"display_name": "Missing CSRF"}).status_code == 403
+    csrf = form(profile) | {"username": owner.username}
+    assert client.post("/profile", data={"full_name": "Missing CSRF"}).status_code == 403
     response = client.post(
         "/profile",
         data={
             **csrf,
-            "display_name": "  Jīn & Maya  ",
+            "full_name": "  Jīn & Maya  ",
             "email": "fake@example.com",
             "account_id": "-1",
         },
@@ -91,14 +91,14 @@ def test_profile_is_private_and_only_display_name_is_editable(
     assert "Jīn" not in other.text and email not in other.text
 
     for invalid in ("x" * 81, "Two\nlines", "Nul\x00"):
-        rejected = client.post("/profile", data={**csrf, "display_name": invalid})
+        rejected = client.post("/profile", data={**csrf, "full_name": invalid})
         assert rejected.status_code == 422
         assert 'aria-invalid="true"' in rejected.text
     db.refresh(owner)
-    assert owner.display_name == "Jīn & Maya"
-    assert client.post("/profile", data={**csrf, "display_name": "  "}).status_code == 303
+    assert owner.full_name == "Jīn & Maya"
+    assert client.post("/profile", data={**csrf, "full_name": "  "}).status_code == 422
     db.refresh(owner)
-    assert owner.display_name is None
+    assert owner.full_name == "Jīn & Maya"
 
 
 def test_mailpit_guidance_only_with_local_app_and_auth(settings: Settings) -> None:
@@ -125,13 +125,13 @@ def test_mailpit_guidance_only_with_local_app_and_auth(settings: Settings) -> No
             assert ('href="http://localhost:8025"' in response.text) == show_inbox
 
 
-def test_username_is_required_unique_and_stable(app: FastAPI, client: TestClient) -> None:
+def test_username_is_required_unique_and_editable(app: FastAPI, client: TestClient) -> None:
     from conftest import signed_in
     from tests.helpers import username
 
     pending = signed_in(app, "new", complete=False)
     assert pending.get("/plans").headers["location"] == "/profile"
-    data = form(pending.get("/profile"))
+    data = form(pending.get("/profile")) | {"full_name": "Ari"}
     assert pending.post("/plans/new", data=data | {"title": "Draft"}).status_code == 403
     for invalid in ("", "a", "a b", "name@example.com", "a" * 31):
         assert pending.post("/profile", data=data | {"username": invalid}).status_code == 422
@@ -141,5 +141,14 @@ def test_username_is_required_unique_and_stable(app: FastAPI, client: TestClient
     name = duplicate[:8] + "_new"
     assert pending.post("/profile", data=data | {"username": name}).status_code == 303
     assert username(pending) == name.lower()
-    pending.post("/profile", data=data | {"username": "another"})
-    assert username(pending) == name.lower()
+    assert pending.post("/profile", data=data | {"username": "another"}).status_code == 303
+    assert username(pending) == "@another"
+    attempt = form(client.get("/profile")) | {"username": name, "full_name": "Test"}
+    assert client.post("/profile", data=attempt).status_code == 409
+    assert (
+        pending.post(
+            "/profile", data=data | {"username": duplicate, "full_name": "Lost"}
+        ).status_code
+        == 409
+    )
+    assert username(pending) == "@another" and "Lost" not in pending.get("/profile").text

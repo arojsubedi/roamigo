@@ -324,3 +324,28 @@ summary { padding-block: 1rem; }
 
 .draft-fields { display: grid; gap: 1rem; margin: 1rem 0 0; }
 .draft-fields dd { margin-inline-start: 0; }
+
+.subjects { border: 0; margin: 0; padding: 0; min-width: 0; }
+.subjects legend { font-weight: 700; padding: 0; margin-bottom: .375rem; }
+.subject-list { max-height: 18rem; overflow-y: auto; }
+.subject-list label {
+  display: flex;
+  gap: .75rem;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: .5rem;
+  border-radius: .5rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+.subject-list label:has(:checked) { background: var(--selected); }
+.subject-list input {
+  flex: none;
+  width: 1.125rem;
+  height: 1.125rem;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--rust);
+}
+.subject-list .muted { display: block; }

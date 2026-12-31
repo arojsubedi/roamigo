@@ -14,6 +14,7 @@
     {% if type == 'textarea' %}
       <textarea {{ common }} rows="4">{{ value or '' }}</textarea>
     {% else %}
+      {% if type == 'time' and value and value is not string %}{% set value = value.strftime('%H:%M') %}{% endif %}
       <input {{ common }} type="{{ type }}" value="{{ value or '' }}">
     {% endif %}
     {% if errors.get(name) %}

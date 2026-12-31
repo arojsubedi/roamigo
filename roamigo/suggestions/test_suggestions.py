@@ -327,3 +327,91 @@ def test_suggested_day_first_and_schedule_an_undated_item(
     sunday_items = page.select('[data-itinerary-day="2027-04-11"] .item h3')
     # Moving the earlier picnic keeps its creation order among untimed items.
     assert [item.get_text() for item in sunday_items] == ["Picnic", "Walk"]
+
+
+def test_stop_suggestion_follows_move_and_survives_removal(
+    shared: tuple[str, str], client: TestClient, guest: TestClient, db: Session
+) -> None:
+    plan, reader = shared
+    saturday, sunday = "2027-04-10", "2027-04-11"
+    add = plan + "/items/new"
+    for day, place in [(saturday, "Inn"), (saturday, "Pier"), (sunday, "Cabin")]:
+        stop = {"name": "Breakfast", "place": place, "day": day}
+        assert client.post(add, data=form(client.get(add)) | stop).status_code == 303
+    send = reader + "/suggest"
+    page = guest.get(send + "?day=" + saturday)
+    options = BeautifulSoup(page.text, "html.parser").select(".subject-list input")
+    assert len(options) == 3
+    label = options[2].find_parent("label")
+    assert label and "Pier" in label.get_text()
+    target = str(options[2]["value"])
+    draft = form(page) | {"item_id": target, "message": "Can we meet later?"}
+    assert guest.post(send, data=draft).status_code == 303
+    changed = guest.post(send, data=draft | {"item_id": str(options[1]["value"])})
+    assert changed.status_code == 409 and "Can we meet later?" in changed.text
+    assert "Inn" in changed.text and "Pier" not in changed.text
+    assert "Can we meet later?" not in guest.get(reader).text
+    waiting = form(guest.get(send + "?day=" + saturday)) | {"item_id": target, "message": "Wait"}
+    item = f"{plan}/items/{target}"
+    edit = item + "/edit"
+    moved = {"name": "Brunch", "day": sunday, "place": "Dock", "start_time": "11:00"}
+    assert client.post(edit, data=form(client.get(edit)) | moved).status_code == 303
+    assert guest.post(send, data=draft).status_code == 303
+    stale = guest.post(send, data=waiting)
+    assert stale.status_code == 409 and "Wait" in stale.text and "stop is unavailable" in stale.text
+    assert "Dock" not in stale.text
+    owner = BeautifulSoup(client.get(plan).text, "html.parser")
+    review = owner.select_one(f'[data-itinerary-day="{saturday}"] a[href*="/ideas/"]')
+    assert review and "Review change" in review.text
+    review_path = str(review["href"])
+    assert review_path.endswith(f"?item_id={target}")
+    editor = client.get(review_path)
+    assert 'value="Brunch"' in editor.text and 'value="11:00"' in editor.text
+    remove = item + "/delete"
+    assert client.post(remove, data=form(client.get(remove))).status_code == 303
+    assert guest.post(send, data=draft).status_code == 303
+    assert guest.post(send, data=draft | {"item_id": "all"}).status_code == 409
+    assert guest.post(send, data=waiting).status_code == 409
+    assert "suggested stop was removed" in client.get(review_path).text
+    gone = client.post(review_path, data=form(editor) | moved)
+    assert gone.status_code == 404
+    assert "Review change" not in client.get(plan).text
+    assert guest.post(send, data=waiting | {"item_id": "all"}).status_code == 303
+    ids = db.scalars(select(Idea).where(Idea.plan_id == int(plan.split("/")[-1])).order_by(Idea.id))
+    assert [(i.item_id, i.submitted_item_id) for i in ids] == [(None, int(target)), (None, None)]
+
+
+def test_stop_suggestion_scope_and_permissions(client: TestClient, guest: TestClient) -> None:
+    def plan_with_item(title: str) -> tuple[str, str]:
+        path = client.post(
+            "/plans/new", data=form(client.get("/plans/new")) | {"title": title}
+        ).headers["location"]
+        add = path + "/items/new"
+        client.post(add, data=form(client.get(add)) | {"name": title})
+        edit = BeautifulSoup(client.get(path).text, "html.parser").select_one(".item a")
+        assert edit
+        return path, str(edit["href"]).split("/")[-2]
+
+    plan, own = plan_with_item("Walk")
+    _, foreign = plan_with_item("Private dinner")
+    change(client, plan, "issue")
+    change(client, plan, "enable")
+    read = guest.get(link(client, plan + "/share")).headers["location"]
+    send = read + "/suggest"
+    page = guest.get(send)
+    assert "The whole plan" in page.text and "Private dinner" not in page.text
+    draft = form(page) | {"message": "Later?", "item_id": own}
+    invalid = guest.post(send, data=draft | {"item_id": foreign})
+    assert invalid.status_code == 409 and "Private dinner" not in invalid.text
+    assert guest.post(send, data=draft | {"item_id": "bad"}).status_code == 422
+    change(client, plan, "disable")
+    change(client, plan, "open_questions")
+    assert guest.post(send, data=draft).status_code == 403
+    assert "Later?" not in client.get(plan).text
+    change(client, plan, "enable")
+    assert guest.post(send, data=draft).status_code == 303
+    assert "Review change" in client.get(plan).text
+    change(client, plan, "replace")
+    assert guest.post(send, data=draft).status_code == 404
+    delete = plan + "/delete"
+    assert client.post(delete, data=form(client.get(delete))).status_code == 303

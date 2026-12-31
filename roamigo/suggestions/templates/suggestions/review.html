@@ -27,6 +27,8 @@
   <div class="private-idea">
     <p class="muted">Private suggestion{% if idea.day %} · {{ idea.day.strftime('%b %d, %Y') }}{% endif %}</p>
     <p class="notes">{{ idea.message }}</p>
+    {% if idea.submitted_item_id and not idea.item_id %}<p class="muted">The suggested stop was removed.</p>{% endif %}
+    {% if item and idea.item_id == item.id %}<a class="text-button" href="{{ review_url }}">Choose another item or add one</a>{% endif %}
   </div>
   {% if choices %}
     <details{% if errors or conflict %} open{% endif %}>

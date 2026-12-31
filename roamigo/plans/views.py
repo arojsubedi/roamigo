@@ -60,6 +60,9 @@ def render_plan(
         days=days,
         selected=selected,
         agenda=agenda,
+        items_by_id={item.id: item for rows in agenda.values() for item in rows}
+        if not reader
+        else {},
         reader=reader,
         **extra,
     )

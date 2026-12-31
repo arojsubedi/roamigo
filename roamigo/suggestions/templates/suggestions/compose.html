@@ -4,8 +4,10 @@
 {% block title %}Suggest an idea · {{ title }}{% endblock %}
 {% block content %}
 <section class="narrow stack">
-  <p class="eyebrow">{{ title }}</p>
-  <h1>Suggest an idea</h1>
+  <header>
+    <p class="eyebrow">{{ title }}</p>
+    <h1>Suggest an idea</h1>
+  </header>
   {% if closed %}
     <div class="stack" data-editor data-source="/read/{{ plan_id }}">
       <p class="notice" role="alert">Suggestions are closed. Your idea wasn’t sent.</p>
@@ -14,15 +16,37 @@
   {% else %}
   {% if stale %}
     <p role="alert" class="notice">That day is no longer in the plan. You can send your idea for the whole plan instead.</p>
-  {% elif day %}
-    <p>For {{ day }}</p>
   {% endif %}
-  <p>Suggest a new item or a change to the schedule. Only the organizer can read your message.</p>
+  <p>Only the organizer can read your suggestion.</p>
   <form method="post" action="/read/{{ plan_id }}/suggest" class="stack" data-save data-editor data-source="/read/{{ plan_id }}">
     {{ csrf_input(request) }}
     <input type="hidden" name="day" value="{{ day or '' }}">
     <input type="hidden" name="submission_id" value="{{ values.submission_id }}">
     <input type="hidden" name="generation" value="{{ generation }}">
+    {% if not stale and (choices or errors.item_id) %}
+      <fieldset class="subjects">
+        <legend>About{% if day %} · {{ day.strftime('%a, %b') }} {{ day.day }}{% endif %}</legend>
+        {% if errors.item_id %}<p class="error" id="item-error" role="alert">{{ errors.item_id }}</p>{% endif %}
+        <div class="subject-list">
+          <label>
+            <input type="radio" name="item_id" value="all" required
+              {% if errors.item_id %}aria-invalid="true" aria-describedby="item-error"{% elif values.get('item_id', 'all') == 'all' %}checked{% endif %}>
+            <span>{{ 'The whole day' if day else 'The whole plan' }}</span>
+          </label>
+          {% for stop in choices %}
+            <label>
+              <input type="radio" name="item_id" value="{{ stop.id }}" required
+                {% if not errors.item_id and values.item_id == stop.id|string %}checked{% endif %}>
+              <span>{{ loop.index }}. {{ stop.name }}{% if stop.start_time or stop.place %}
+                <span class="muted">{{ stop.hours }}{% if stop.hours and stop.place %} · {% endif %}{{ stop.place }}</span>
+              {% endif %}</span>
+            </label>
+          {% endfor %}
+        </div>
+      </fieldset>
+    {% elif day %}
+      <p>{{ day.strftime('%A, %B') }} {{ day.day }}</p>
+    {% endif %}
     {{ field('message', 'Your idea', values.get('message'), 'textarea', length=200, required=True) }}
     {{ field('sender', 'Your name (optional)', values.get('sender'), length=80) }}
     <div class="actions">

@@ -19,6 +19,11 @@ class Idea(Base):
     generation: Mapped[int]
     submission_id: Mapped[UUID]
     day: Mapped[date | None]
+    # The live link clears on deletion. Only the original ID participates in retry checks.
+    item_id: Mapped[int | None] = mapped_column(
+        ForeignKey("items.id", ondelete="SET NULL"), index=True
+    )
+    submitted_item_id: Mapped[int | None]
     message: Mapped[str]
     sender: Mapped[str]
     state: Mapped[str] = mapped_column(default="open")

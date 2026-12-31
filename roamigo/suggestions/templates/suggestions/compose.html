@@ -17,7 +17,7 @@
   {% elif day %}
     <p>For {{ day }}</p>
   {% endif %}
-  <p>Only the organizer can read your suggestion. They can use it to update the plan.</p>
+  <p>Suggest a new item or a change to the schedule. Only the organizer can read your message.</p>
   <form method="post" action="/read/{{ plan_id }}/suggest" class="stack" data-save data-editor data-source="/read/{{ plan_id }}">
     {{ csrf_input(request) }}
     <input type="hidden" name="day" value="{{ day or '' }}">

@@ -137,7 +137,9 @@ def edit_item(
     if item is None:
         if request.method == "GET":
             raise HTTPException(404, "Item unavailable.")
-        return render(request, "plans/missing_item.html", status_code=404, plan=plan, values=values)
+        return render(
+            request, "plans/unavailable_draft.html", status_code=404, plan=plan, values=values
+        )
     return item_form(request, db, plan, values, item)
 
 

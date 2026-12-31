@@ -162,3 +162,160 @@ def test_r14_adoption_checks_the_schedule(
         client.post(review, data=draft | {"start_time": "10:00", "end_time": ""}).status_code == 303
     )
     assert "Brunch" in guest.get(reader).text
+
+
+def prepare_change(
+    client: TestClient, guest: TestClient, plan: str, reader: str
+) -> tuple[str, str, dict[str, str]]:
+    add = plan + "/items/new"
+    breakfast = {
+        "name": "Breakfast",
+        "place": "Inn",
+        "details": "By the fire",
+        "day": "2027-04-10",
+        "start_time": "09:00",
+        "end_time": "10:00",
+    }
+    for values in (breakfast, {"name": "Walk", "day": breakfast["day"], "start_time": "10:00"}):
+        assert client.post(add, data=form(client.get(add)) | values).status_code == 303
+    send = reader + "/suggest"
+    fields = form(guest.get(send + "?day=2027-04-10"))
+    assert (
+        guest.post(send, data=fields | {"message": "My bus is late", "sender": "Jin"}).status_code
+        == 303
+    )
+    page = BeautifulSoup(client.get(plan).text, "html.parser")
+    review_link = page.select_one('a[href*="/ideas/"]')
+    assert review_link
+    review = str(review_link["href"])
+    choices = BeautifulSoup(client.get(review).text, "html.parser").select('a[href*="item_id="]')
+    assert len(choices) == 2 and "Breakfast" in choices[0].get_text()
+    return str(choices[0]["href"]), str(choices[1]["href"]), breakfast
+
+
+def test_apply_change_once(
+    shared: tuple[str, str], client: TestClient, guest: TestClient, db: Session
+) -> None:
+    plan, reader = shared
+    path, walk, breakfast = prepare_change(client, guest, plan, reader)
+    fields = form(client.get(path), path)
+    draft = fields | breakfast
+    unchanged = client.post(path, data=draft)
+    assert unchanged.status_code == 422
+    overlap = client.post(path, data=draft | {"end_time": "10:30"})
+    assert overlap.status_code == 422 and "Walk” (10:00)" in overlap.text
+    assert 'value="10:30"' in overlap.text
+    assert client.get(path).status_code == 200
+    assert "09:00" in guest.get(reader).text
+    draft["start_time"] = "09:15"
+    assert client.post(path, data=draft).status_code == 303
+    assert client.post(path, data=draft).status_code == 303
+    assert client.post(walk, data=draft).status_code == 409
+    assert client.post(path, data=draft | {"place": "Other"}).status_code == 409
+    assert "Review idea" not in client.get(plan).text
+    public = guest.get(reader).text
+    assert "My bus" not in public and "Jin" not in public
+    assert "09:15" in public and "09:00" not in public
+    stops = db.scalars(
+        select(Item).where(Item.plan_id == int(plan.split("/")[-1])).order_by(Item.id)
+    ).all()
+    assert len(stops) == 2 and stops[0].id == int(path.split("=")[-1])
+    assert (stops[0].place, stops[0].details, stops[0].hours) == (
+        "Inn",
+        "By the fire",
+        "09:15–10:00",
+    )
+
+
+def test_change_requires_owner_and_current_item(
+    shared: tuple[str, str], client: TestClient, guest: TestClient, other_client: TestClient
+) -> None:
+    plan, reader = shared
+    path, _, breakfast = prepare_change(client, guest, plan, reader)
+    draft = form(client.get(path)) | breakfast | {"start_time": "09:15"}
+    assert guest.post(path, data=draft | form(guest.get(reader + "/suggest"))).status_code == 401
+    assert (
+        other_client.post(path, data=draft | form(other_client.get("/plans/new"))).status_code
+        == 404
+    )
+    other = client.post(
+        "/plans/new", data=form(client.get("/plans/new")) | {"title": "Other"}
+    ).headers["location"]
+    add = other + "/items/new"
+    assert client.post(add, data=form(client.get(add)) | {"name": "Private"}).status_code == 303
+    other_item = BeautifulSoup(client.get(other).text, "html.parser").select_one(".item a")
+    assert other_item
+    forged = path.split("=")[0] + "=" + str(other_item["href"]).split("/")[-2]
+    assert client.get(forged).status_code == 404
+    assert client.post(forged, data=draft).status_code == 404
+    item = plan + "/items/" + path.split("=")[-1]
+    edit = item + "/edit"
+    assert (
+        client.post(edit, data=form(client.get(edit)) | breakfast | {"place": "Pier"}).status_code
+        == 303
+    )
+    stale = client.post(path, data=draft)
+    assert stale.status_code == 409 and "Pier" in stale.text and "09:15" in stale.text
+    remove = item + "/delete"
+    assert client.post(remove, data=form(client.get(remove))).status_code == 303
+    gone = client.post(path, data=draft | form(stale))
+    assert gone.status_code == 404 and "09:15" in gone.text
+    assert "Breakfast" not in guest.get(reader).text
+    assert "Review idea" in client.get(plan).text
+
+
+def test_update_races_dismissal(
+    shared: tuple[str, str], client: TestClient, guest: TestClient
+) -> None:
+    plan, reader = shared
+    path, _, breakfast = prepare_change(client, guest, plan, reader)
+    draft = form(client.get(path)) | breakfast | {"start_time": "09:15"}
+    dismiss = path.split("?")[0] + "/dismiss"
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        update, close = pool.map(lambda url: client.post(url, data=draft), [path, dismiss])
+    assert sorted([update.status_code, close.status_code]) == [303, 409]
+    assert ("09:15" in guest.get(reader).text) == (update.status_code == 303)
+    assert "Review idea" not in client.get(plan).text
+
+
+def test_review_in_another_tab_keeps_unsaved_draft(
+    shared: tuple[str, str], client: TestClient, guest: TestClient
+) -> None:
+    plan, reader = shared
+    path, _, breakfast = prepare_change(client, guest, plan, reader)
+    draft = form(client.get(path)) | breakfast | {"start_time": "09:15"}
+    dismiss = path.split("?")[0] + "/dismiss"
+    assert client.post(dismiss, data=form(client.get(plan), dismiss)).status_code == 303
+    response = client.post(path, data=draft)
+    assert response.status_code == 409
+    assert "Suggestion already reviewed" in response.text and "09:15" in response.text
+    assert "09:15" not in guest.get(reader).text
+
+
+def test_suggested_day_first_and_schedule_an_undated_item(
+    shared: tuple[str, str], client: TestClient, guest: TestClient
+) -> None:
+    plan, reader = shared
+    add = plan + "/items/new"
+    for name, day in [("Museum", "2027-04-10"), ("Picnic", ""), ("Walk", "2027-04-11")]:
+        assert (
+            client.post(add, data=form(client.get(add)) | {"name": name, "day": day}).status_code
+            == 303
+        )
+    send = reader + "/suggest"
+    sunday = form(guest.get(send + "?day=2027-04-11"))
+    assert guest.post(send, data=sunday | {"message": "Sunday picnic?"}).status_code == 303
+    page = BeautifulSoup(client.get(plan).text, "html.parser")
+    review_link = page.select_one('a[href*="/ideas/"]')
+    assert review_link
+    review = client.get(str(review_link["href"]))
+    links = BeautifulSoup(review.text, "html.parser").select('a[href*="item_id="]')
+    assert "Walk" in links[0].get_text()
+    picnic = str(next(a for a in links if "Picnic" in a.get_text())["href"])
+    draft = form(client.get(picnic)) | {"name": "Picnic", "day": "2027-04-11"}
+    assert client.post(picnic, data=draft).status_code == 303
+    page = BeautifulSoup(guest.get(reader).text, "html.parser")
+    assert not page.select_one("#unscheduled")
+    sunday_items = page.select('[data-itinerary-day="2027-04-11"] .item h3')
+    # Moving the earlier picnic keeps its creation order among untimed items.
+    assert [item.get_text() for item in sunday_items] == ["Picnic", "Walk"]

@@ -1,0 +1,14 @@
+  {% if conflict %}
+    <section class="notice" role="alert">
+      <h2>The plan changed</h2>
+      <p>Check what’s saved before reapplying your draft.</p>
+      {% if item %}
+        <h3>{{ item.name }}</h3>
+        <p>{{ item.day or 'Unscheduled' }}{% if item.start_time %} · {{ item.hours }}{% endif %}</p>
+        <p>{{ item.place }}</p>
+        <p class="notes">{{ item.details }}</p>
+      {% else %}
+        <a href="/plans/{{ plan.id }}?day=all" target="_blank" rel="noopener">Review the current plan in a new tab</a>
+      {% endif %}
+    </section>
+  {% endif %}

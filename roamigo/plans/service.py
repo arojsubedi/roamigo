@@ -30,6 +30,7 @@ def reserve_creation(
     plan: Plan | None = None,
     *,
     idea_id: int | None = None,
+    item_id: int | None = None,
 ) -> tuple[Creation, bool]:
     """Reserve in the write transaction. A concurrent retry waits for the first result."""
     try:
@@ -40,7 +41,10 @@ def reserve_creation(
     operation = f"item:{plan.id}" if plan else "plan"
     if idea_id is not None:
         operation = f"adopt:{idea_id}"
-    digest = sha256(draft.model_dump_json().encode()).hexdigest()
+    payload = draft.model_dump_json()
+    if item_id is not None:
+        payload = f"update:{item_id}:{payload}"
+    digest = sha256(payload.encode()).hexdigest()
     receipt = db.scalar(
         insert(Creation)
         .values(

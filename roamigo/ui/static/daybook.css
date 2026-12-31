@@ -258,3 +258,7 @@ summary { padding-block: 1rem; }
 .questions { max-width: 47rem; margin-top: 2.5rem; scroll-margin-top: 1rem; }
 .question { padding-block: 1rem; border-bottom: 1px solid var(--rule); }
 .question .notes { margin-block: .375rem; }
+
+.private-idea { border-left: 2px solid var(--rust); padding-left: 1rem; }
+.private-idea .notes { margin-top: .25rem; }
+.choice-name { color: var(--rust); text-decoration: underline; }

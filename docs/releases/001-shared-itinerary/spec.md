@@ -17,7 +17,7 @@ A nonblank title creates a private plan. Offer **Add an item** immediately. A sh
 - **Schedule time.** Save the date and clock time as entered. Every viewer sees the same values. A timed item needs a date. A place is optional. An optional end time must follow the start on the same day. Record system timestamps in UTC.
 - **Conflicts.** A range includes its start and excludes its end. A start alone occupies that minute, with no assumed duration. Two entries cannot start together or intersect on the same day. Untimed items reserve no time. Name the conflicting stop and time beside the field and keep the draft.
 - **Order.** In **All days**, show each day chronologically, then Unscheduled. Within a day sort timed entries by time, then show flexible entries under **Time open**. Keep untimed items in creation order. Allow duplicate names.
-- **Navigation.** For multiple days offer All days and direct day selection. Open on the overview. Keep Unscheduled reachable. Omit the selector for one day.
+- **Navigation.** For multiple days offer All days and direct day selection. Change the visible schedule in place, keeping the URL in sync for direct links, reload and browser Back and Forward. Open on the overview by default. Keep Unscheduled reachable. Omit the selector for one day.
 - **Changes.** The owner can edit, move and remove items. If a date change would strand items, list them and offer to move them to Unscheduled without times. Apply both changes together only on confirmation. Cancel or failure preserves the original schedule. This includes clearing all dates.
 - **Deletion.** Name the item or plan in its confirmation. Explain that deleting a plan also removes shared access and all questions, answers and ideas. Cancel leaves everything intact.
 

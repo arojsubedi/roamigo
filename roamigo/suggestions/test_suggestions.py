@@ -52,7 +52,10 @@ def test_private_idea_and_date_changes(
     assert guest.post(send, data={**form(fallback), "message": "Extra blankets"}).status_code == 303
     dates = {"title": "Camping", "start_date": "2027-04-10", "end_date": "2027-04-11"}
     assert client.post(edit, data={**form(client.get(edit)), **dates}).status_code == 303
-    saturday = client.get(plan + "?day=2027-04-10").text
+    document = BeautifulSoup(client.get(plan + "?day=2027-04-10").text, "html.parser")
+    saturday = " ".join(
+        section.get_text() for section in document.select(".agenda > :not([hidden])")
+    )
     assert "Extra blankets" in saturday
     assert "Tea on Sunday" not in saturday
     assert "Tea on Sunday" in client.get(plan + "?day=2027-04-11").text

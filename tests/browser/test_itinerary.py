@@ -1,4 +1,82 @@
+from urllib.parse import urlsplit
+
+from fastapi.testclient import TestClient
 from playwright.sync_api import Browser, Page, Route, expect
+
+from tests.helpers import change, form, link
+
+
+def test_switching_itinerary_days_keeps_the_page(owner_page: Page) -> None:
+    page = owner_page
+    page.get_by_role("link", name="New plan").click()
+    page.get_by_label("Title").fill("New Year trip")
+    page.get_by_text("Dates and shared note").click()
+    page.get_by_label("Start date").fill("2027-01-01")
+    page.get_by_label("End date").fill("2027-01-03")
+    page.get_by_label("Shared note").fill("Meet by the station.")
+    page.get_by_role("button", name="Create plan").click()
+    expect(page.get_by_role("heading", name="New Year trip")).to_be_visible()
+    plan_url = page.url
+    page.evaluate("window.originalNote = document.querySelector('aside')")
+    day_nav = page.get_by_role("navigation", name="Itinerary days")
+    saturday = day_nav.get_by_role("link", name="Sat, Jan 2")
+    saturday.press("Enter")
+    assert page.evaluate("window.originalNote === document.querySelector('aside')")
+    expect(saturday).to_be_focused()
+    expect(saturday).to_have_attribute("aria-current", "page")
+    expect(page.get_by_role("heading", name="Saturday, January 2")).to_be_visible()
+    expect(page.get_by_role("heading", name="Friday, January 1")).to_be_hidden()
+    expect(page.get_by_role("heading", name="Sunday, January 3")).to_be_hidden()
+    expect(page).to_have_url(f"{plan_url}?day=2027-01-02")
+    expect(page.get_by_role("link", name="Add an item", exact=True)).to_have_attribute(
+        "href", f"{urlsplit(plan_url).path}/items/new?day=2027-01-02"
+    )
+
+    day_nav.get_by_role("link", name="Sun, Jan 3").click()
+    expect(page.get_by_role("heading", name="Sunday, January 3")).to_be_visible()
+    page.go_back()
+    expect(saturday).to_have_attribute("aria-current", "page")
+    expect(page.get_by_role("heading", name="Saturday, January 2")).to_be_visible()
+    page.go_forward()
+    expect(page.get_by_role("heading", name="Sunday, January 3")).to_be_visible()
+    assert page.evaluate("window.originalNote === document.querySelector('aside')")
+    page.set_viewport_size({"width": 1366, "height": 900})
+    page.reload()
+    expect(day_nav.get_by_role("link", name="Sun, Jan 3")).to_have_attribute("aria-current", "page")
+    expect(page.get_by_role("heading", name="Friday, January 1")).to_be_hidden()
+    day_nav.get_by_role("link", name="All days").click()
+    expect(page.get_by_role("heading", name="Friday, January 1")).to_be_visible()
+    expect(page.get_by_role("heading", name="Sunday, January 3")).to_be_visible()
+
+
+def test_reader_day_links_work_offline_and_without_javascript(
+    browser: Browser, base_url: str, client: TestClient
+) -> None:
+    plan = client.post(
+        "/plans/new",
+        data=form(client.get("/plans/new"))
+        | {"title": "New Year trip", "start_date": "2027-01-01", "end_date": "2027-01-03"},
+    ).headers["location"]
+    change(client, plan, "issue")
+    share_path = link(client, plan + "/share")
+
+    reader = browser.new_page(
+        base_url=base_url, viewport={"width": 320, "height": 740}, has_touch=True
+    )
+    reader.goto(share_path)
+    reader.context.set_offline(True)
+    reader.get_by_role("link", name="Sun, Jan 3").tap()
+    expect(reader.get_by_role("heading", name="Sunday, January 3")).to_be_visible()
+    expect(reader.get_by_role("heading", name="Friday, January 1")).to_be_hidden()
+    expect(reader.get_by_role("link", name="Add an item")).to_have_count(0)
+    reader.close()
+
+    fallback = browser.new_page(base_url=base_url, java_script_enabled=False)
+    fallback.goto(share_path)
+    fallback.get_by_role("link", name="Sat, Jan 2").click()
+    expect(fallback.get_by_role("heading", name="Saturday, January 2")).to_be_visible()
+    expect(fallback.get_by_role("heading", name="Sunday, January 3")).to_be_hidden()
+    fallback.close()
 
 
 def test_mobile_day_change_and_unscheduling(owner_page: Page) -> None:

@@ -18,7 +18,7 @@ def selected_day(plan: Plan, day: str | None) -> date | None:
             requested = date.fromisoformat(day)
         except ValueError:
             return None
-        if plan.in_range(requested):
+        if day == requested.isoformat() and plan.in_range(requested):
             return requested
     return None
 

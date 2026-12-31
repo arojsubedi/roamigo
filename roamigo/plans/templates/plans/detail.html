@@ -21,7 +21,7 @@
 {% endmacro %}
 
 {% block content %}
-<article data-refresh {% if not reader %}data-revision="{{ plan.revision }}"{% endif %}>
+<article data-refresh data-itinerary {% if not reader %}data-revision="{{ plan.revision }}"{% endif %}>
   {% if reader and request.query_params.get('sent') == '1' %}
     <p role="status" class="notice">Sent to the organizer</p>
   {% endif %}
@@ -37,7 +37,7 @@
     </div>
     {% if not reader %}
       <div class="actions">
-        <a class="button" href="/plans/{{ plan.id }}/items/new{% if selected or days|length == 1 %}?day={{ selected or days[0] }}{% endif %}">Add an item</a>
+        <a class="button" data-add-item href="/plans/{{ plan.id }}/items/new{% if selected or days|length == 1 %}?day={{ selected or days[0] }}{% endif %}">Add an item</a>
         <a class="button secondary" href="/plans/{{ plan.id }}/share">Share</a>
         <a class="text-button" href="/plans/{{ plan.id }}/edit">Edit plan</a>
         {% if pending or answers %}<a class="text-button" href="#questions">{{ 'New questions' if pending else 'Questions' }}</a>{% endif %}
@@ -51,9 +51,9 @@
 
   {% if days|length > 1 %}
     <nav class="day-nav" aria-label="Itinerary days">
-      <a href="?day=all" {% if not selected %}aria-current="page"{% endif %}>All days</a>
+      <a href="?day=all" data-day-filter="all" {% if not selected %}aria-current="page"{% endif %}>All days</a>
       {% for day in days %}
-        <a href="?day={{ day }}" {% if day == selected %}aria-current="page"{% endif %}>{{ day.strftime('%a, %b') }} {{ day.day }}</a>
+        <a href="?day={{ day }}" data-day-filter="{{ day }}" {% if day == selected %}aria-current="page"{% endif %}>{{ day.strftime('%a, %b') }} {{ day.day }}</a>
       {% endfor %}
       {% if agenda.get(None) %}<a href="#unscheduled">Unscheduled</a>{% endif %}
     </nav>
@@ -61,8 +61,8 @@
 
   <div {% if plan.note %}class="columns"{% endif %}>
     <div class="agenda">
-      {% for day in days if not selected or day == selected %}
-        <section>
+      {% for day in days %}
+        <section data-itinerary-day="{{ day }}"{% if selected and selected != day %} hidden{% endif %}>
           <h2>{{ day.strftime('%A, %B') }} {{ day.day }}</h2>
           {% set rows = agenda.get(day, []) %}
           {% if rows %}
@@ -72,10 +72,9 @@
               <p class="eyebrow">Time open</p>
               {{ entries(flexible) }}
             {% endif %}
-          {% elif reader %}
-            <p class="muted">Nothing scheduled yet</p>
-          {% elif not selected and days|length > 1 %}
-            <a href="/plans/{{ plan.id }}/items/new?day={{ day }}">Add an item<span class="sr-only"> for {{ day }}</span></a>
+          {% elif not reader and days|length > 1 %}
+            <a href="/plans/{{ plan.id }}/items/new?day={{ day }}" data-overview-only{% if selected %} hidden{% endif %}>Add an item<span class="sr-only"> for {{ day }}</span></a>
+            <p class="muted" data-day-only{% if not selected %} hidden{% endif %}>Nothing scheduled yet</p>
           {% else %}
             <p class="muted">Nothing scheduled yet</p>
           {% endif %}

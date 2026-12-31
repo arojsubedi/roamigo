@@ -28,6 +28,51 @@ function installSharing() {
 
 installSharing();
 
+function showItineraryDay(itinerary) {
+  const filters = [...itinerary.querySelectorAll("[data-day-filter]")];
+  if (!filters.length) return;
+
+  const requested = new URLSearchParams(location.search).get("day");
+  const current = filters.find(link => link.dataset.dayFilter === requested) || filters[0];
+  const day = current.dataset.dayFilter;
+  const allDays = day === "all";
+  for (const link of filters) {
+    if (link === current) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
+  }
+  for (const section of itinerary.querySelectorAll("[data-itinerary-day]")) {
+    section.hidden = !allDays && section.dataset.itineraryDay !== day;
+  }
+  for (const action of itinerary.querySelectorAll("[data-overview-only]")) {
+    action.hidden = !allDays;
+  }
+  for (const message of itinerary.querySelectorAll("[data-day-only]")) {
+    message.hidden = allDays;
+  }
+
+  const addItem = itinerary.querySelector("[data-add-item]");
+  if (addItem) {
+    const url = new URL(addItem.getAttribute("href"), location.href);
+    if (allDays) url.searchParams.delete("day");
+    else url.searchParams.set("day", day);
+    addItem.setAttribute("href", url.pathname + url.search);
+  }
+}
+
+main.addEventListener("click", event => {
+  const link = event.target.closest("a[data-day-filter]");
+  if (!link || event.defaultPrevented || event.button !== 0 ||
+      event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  if (location.href !== link.href) history.pushState(null, "", link.href);
+  showItineraryDay(link.closest("[data-itinerary]"));
+});
+
+window.addEventListener("popstate", () => {
+  const itinerary = main.querySelector("[data-itinerary]");
+  if (itinerary) showItineraryDay(itinerary);
+});
+
 function localizeInstants(root) {
   if (!window.Intl?.DateTimeFormat) return;
   for (const node of root.querySelectorAll("time[data-instant]")) {
@@ -108,6 +153,8 @@ async function refresh() {
     } else {
       const fresh = doc.querySelector("[data-refresh]");
       if (!fresh) throw Error();
+      // The selected day may have changed while the background check was in flight.
+      if (fresh.hasAttribute("data-itinerary")) showItineraryDay(fresh);
       const changed = view.hasAttribute("data-sharing")
         ? view.dataset.sharing !== fresh.dataset.sharing
         : !view.isEqualNode(fresh);

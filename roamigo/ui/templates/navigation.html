@@ -17,5 +17,5 @@
 {%- endmacro %}
 
 {% macro back(href, label='Back to plan') -%}
-  <a class="icon-link back" href="{{ href }}" aria-label="{{ label }}" title="{{ label }}">{{ icon('back') }}</a>
+  <a class="parent-link" href="{{ href }}">{{ icon('back') }}{{ label }}</a>
 {%- endmacro %}

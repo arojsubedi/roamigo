@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% from 'plans/fields.html' import field, date_span with context %}
 {% set heading = 'Edit plan' if plan else 'New plan' %}
-{% block back_link %}{% if plan %}{{ back('/plans/' ~ plan.id ~ day_query) }}{% else %}{{ back('/plans', 'Back to My plans') }}{% endif %}{% endblock %}
+{% block back_link %}{% if plan %}{{ back('/plans/' ~ plan.id ~ day_query) }}{% else %}{{ back('/plans', 'My plans') }}{% endif %}{% endblock %}
 {% block title %}{{ heading }}{% endblock %}
 {% block content %}
 <div class="narrow stack">

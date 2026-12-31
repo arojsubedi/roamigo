@@ -33,6 +33,7 @@
   font: 100%/1.5 "DM Sans", system-ui, sans-serif;
   color: var(--ink);
   background: var(--paper);
+  scrollbar-gutter: stable;
   overflow-wrap: anywhere;
 }
 
@@ -98,7 +99,7 @@ button, input, textarea { font: inherit; color: inherit; }
 .button.secondary:hover { background: var(--selected); }
 .button.danger { background: var(--error); }
 button:disabled { cursor: wait; color: var(--muted); background: var(--selected); }
-.mast, .mast-start, .actions, .page-head, .row {
+.mast, .actions, .page-head, .row {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -107,6 +108,7 @@ button:disabled { cursor: wait; color: var(--muted); background: var(--selected)
 .mast, .page-head, .row { justify-content: space-between; }
 .mast { container-type: inline-size; padding-block: 1rem; border-bottom: 1px solid var(--rule); }
 .brand {
+  min-height: 2.75rem;
   display: inline-flex;
   align-items: center;
   gap: .5rem;
@@ -116,10 +118,24 @@ button:disabled { cursor: wait; color: var(--muted); background: var(--selected)
   text-decoration: none;
 }
 .brand svg { color: var(--rust); }
-.mast, .mast-start, .plan-actions { gap: .5rem; }
+.mast, .plan-actions { gap: .5rem; }
 .icon-link { color: var(--muted); border-radius: .5rem; }
 .icon-link:is(:hover, :focus-visible) { color: var(--rust); background: var(--selected); }
-.back svg { width: 24px; height: 24px; }
+main:has(> .parent-link) { padding-top: .5rem; }
+.parent-link {
+  display: flex;
+  align-items: center;
+  gap: .25rem;
+  min-height: 2.75rem;
+  width: fit-content;
+  margin-bottom: .75rem;
+  color: var(--muted);
+  font-size: .9375rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+.parent-link svg { margin-left: -.3125rem; }
+.parent-link:hover { text-decoration: underline; }
 .account, .account[open] { position: relative; padding: 0; border: 0; }
 .account summary {
   padding: 0;
@@ -156,11 +172,11 @@ button:disabled { cursor: wait; color: var(--muted); background: var(--selected)
 .account nav :is(a, button):hover { background: var(--selected); }
 .account nav [aria-current] { text-decoration: underline; }
 @container (max-width: 16rem) {
-  .mast-start .brand span { display: none; }
+  .mast .brand span { display: none; }
 }
 .page-head { margin-bottom: 2rem; gap: 1.5rem; }
 .page-head > div:first-child { flex: 1 1 28rem; min-width: 0; }
-.narrow { max-width: 38rem; margin-inline: auto; }
+main:has(> .narrow), .narrow { max-width: 38rem; margin-inline: auto; }
 .narrow h1 { font-size: clamp(1.875rem, 5vw, 3rem); }
 .stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
 .stack > a, .stack > button { justify-self: start; }
@@ -228,6 +244,8 @@ summary { padding-block: 1rem; }
   body { padding-inline: 1.5rem; }
   .mast { padding-block: 1.25rem; }
   main { padding-top: 3.5rem; }
+  main:has(> .parent-link) { padding-top: 1rem; }
+  .parent-link { margin-bottom: 1rem; }
   .item { gap: 1.5rem; }
 }
 @media (min-width: 48rem) {

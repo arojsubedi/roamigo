@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 {% from 'plans/fields.html' import date_span %}
-{% block back_link %}{% if not reader %}{{ back('/plans', 'Back to My plans') }}{% endif %}{% endblock %}
+{% block back_link %}{% if not reader %}{{ back('/plans', 'My plans') }}{% endif %}{% endblock %}
 {% block title %}{{ plan.title }}{% endblock %}
 
 {% set day_query = '?day=' ~ selected if selected else '' %}

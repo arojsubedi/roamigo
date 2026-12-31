@@ -19,7 +19,7 @@ def test_follow_suggest_and_revoke(owner_page: Page, browser: Browser) -> None:
     reader = browser.new_page(viewport={"width": 320, "height": 760})
     reader.goto(link)
     expect(reader.get_by_label("Account menu")).to_have_count(0)
-    expect(reader.get_by_role("link", name="Back to My plans")).to_have_count(0)
+    expect(reader.get_by_role("link", name="My plans")).to_have_count(0)
     expect(reader.get_by_role("link", name="Suggest")).to_have_count(0)
     owner.get_by_role("button", name="Enable suggestions").click()
     expect(owner.get_by_role("button", name="Disable suggestions")).to_be_visible()

@@ -51,7 +51,7 @@ def test_account_menu_and_back_navigation(owner_page: Page) -> None:
     toggle.click()
     profile.click()
     page.wait_for_url("**/profile", wait_until="load")
-    back = page.get_by_role("link", name="Back to My plans")
+    back = page.get_by_role("link", name="My plans")
     for control in (toggle, back):
         box = control.bounding_box()
         assert box and min(box["height"], box["width"]) >= 44
@@ -75,6 +75,43 @@ def test_account_and_back_work_on_touch_without_scripts(owner_page: Page, browse
     expect(page.get_by_role("button", name="Sign out")).to_be_in_viewport(ratio=1)
     expect(page.get_by_role("link", name="Profile")).to_be_in_viewport(ratio=1)
     page.get_by_label("Account menu").tap()
-    page.get_by_role("link", name="Back to My plans").tap()
+    page.get_by_role("link", name="My plans").tap()
     expect(page.get_by_role("heading", name="My plans")).to_be_visible()
     page.close()
+
+
+def test_header_stays_in_place_across_plan_navigation(owner_page: Page) -> None:
+    page = owner_page
+    home = page.url
+
+    def header_positions() -> list[list[float]]:
+        page.wait_for_load_state("load")
+        page.evaluate("document.fonts.ready")
+        return page.get_by_role("banner").evaluate(
+            """header => [header, header.querySelector('a'), header.querySelector('summary')]
+                .map(element => {
+                    const {x, y, width, height} = element.getBoundingClientRect();
+                    return [x, y, width, height];
+                })"""
+        )
+
+    page.get_by_role("link", name="New plan").click()
+    page.get_by_label("Title").fill("Yellowstone")
+    page.get_by_role("button", name="Create plan").click()
+    expect(page.get_by_role("heading", name="Yellowstone")).to_be_visible()
+    plan = page.url
+    for width in (320, 1366):
+        page.set_viewport_size({"width": width, "height": 580})
+        page.goto(home)
+        baseline = header_positions()
+        page.get_by_role("link", name="Yellowstone").click()
+        page.wait_for_url(plan)
+        assert header_positions() == baseline
+        page.get_by_role("link", name="Edit plan").click()
+        page.wait_for_url(plan + "/edit")
+        assert header_positions() == baseline
+        page.get_by_role("main").get_by_role("link", name="Back to plan").click()
+        page.wait_for_url(plan)
+        page.get_by_role("main").get_by_role("link", name="My plans").click()
+        page.wait_for_url(home)
+        assert header_positions() == baseline

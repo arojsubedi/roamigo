@@ -50,6 +50,7 @@ def test_account_menu_and_back_navigation(owner_page: Page) -> None:
 
     toggle.click()
     profile.click()
+    page.wait_for_url("**/profile", wait_until="load")
     back = page.get_by_role("link", name="Back to My plans")
     for control in (toggle, back):
         box = control.bounding_box()

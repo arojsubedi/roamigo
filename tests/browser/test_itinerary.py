@@ -16,6 +16,7 @@ def test_switching_itinerary_days_keeps_the_page(owner_page: Page) -> None:
     page.get_by_label("Shared note").fill("Meet by the station.")
     page.get_by_role("button", name="Create plan").click()
     expect(page.get_by_role("heading", name="New Year trip")).to_be_visible()
+    page.wait_for_load_state("domcontentloaded")
     plan_url = page.url
     page.evaluate("window.originalNote = document.querySelector('aside')")
     day_nav = page.get_by_role("navigation", name="Itinerary days")

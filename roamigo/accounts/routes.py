@@ -7,11 +7,13 @@ from fastapi import APIRouter, Form, HTTPException, Request, Response
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, EmailStr, StringConstraints, TypeAdapter, ValidationError
 from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.exc import IntegrityError
 
-from roamigo.accounts.auth import Owner, limit, new_session
+from roamigo.accounts.auth import SignedIn, limit, new_session, normalize_username
 from roamigo.accounts.models import Account
 from roamigo.db import DB
 from roamigo.settings import Settings
+from roamigo.sharing.access import continue_after_login
 from roamigo.ui import render
 
 router = APIRouter()
@@ -104,9 +106,12 @@ def verify(request: Request, db: DB, code: Annotated[str, Form()] = "") -> Respo
             index_elements=[Account.subject], set_={"email": identity.email}
         ).returning(Account.id)
     )
+    assert account_id is not None
+    pending = {k: session.data[k] for k in ("invitation", "generation") if k in session.data}
     db.delete(session)
     new_session(request, db, account_id)
-    return RedirectResponse("/plans", 303)
+    request.state.session.data.update(pending)
+    return continue_after_login(request, db, db.get_one(Account, account_id))
 
 
 @router.post("/logout")
@@ -119,11 +124,11 @@ def logout(request: Request, db: DB) -> Response:
 
 
 @router.get("/profile")
-def profile(request: Request, owner: Owner) -> Response:
+def profile(request: Request, owner: SignedIn) -> Response:
     return render(
         request,
         "accounts/profile.html",
-        email=owner.email,
+        account=owner,
         display_name=owner.display_name,
         saved=request.query_params.get("saved") == "1",
     )
@@ -131,19 +136,43 @@ def profile(request: Request, owner: Owner) -> Response:
 
 @router.post("/profile")
 def save_profile(
-    request: Request, db: DB, owner: Owner, display_name: Annotated[str, Form()] = ""
+    request: Request,
+    db: DB,
+    owner: SignedIn,
+    display_name: Annotated[str, Form()] = "",
+    username: Annotated[str, Form()] = "",
 ) -> Response:
-    try:
-        name = TypeAdapter(DisplayName).validate_python(display_name)
-    except ValidationError:
+    def invalid(message: str, status: int = 422) -> Response:
         return render(
             request,
             "accounts/profile.html",
-            422,
-            email=owner.email,
+            status,
+            account=owner,
+            username=username,
             display_name=display_name,
-            error="Enter a single line of up to 80 characters.",
+            error=message,
         )
-    owner.display_name = name or None
+
+    if not owner.username:
+        try:
+            handle = normalize_username(username)
+        except ValidationError:
+            return invalid("Use 3–30 letters (a–z), numbers or underscores.")
+        db.refresh(owner, with_for_update=True)
+        if owner.username and owner.username != handle:
+            raise HTTPException(409, "You already chose a username. Open Profile to check it.")
+        owner.username = handle
+        try:
+            db.flush()
+        except IntegrityError:
+            db.rollback()
+            return invalid("That username is taken. Choose another.", 409)
+        return continue_after_login(request, db, owner)
+    if username:
+        return RedirectResponse("/plans", 303)
+    try:
+        owner.display_name = TypeAdapter(DisplayName).validate_python(display_name) or None
+    except ValidationError:
+        return invalid("Use at most 80 characters on one line.")
     db.commit()
     return RedirectResponse("/profile?saved=1", 303)

@@ -25,7 +25,6 @@ class Ask(Fields):
 
 
 class Answer(Fields):
-    topic: str = Field(min_length=1, max_length=200)
     answer: str = Field(min_length=1, max_length=1000)
 
 
@@ -74,10 +73,17 @@ def ask(request: Request, db: DB, plan_id: int, form: FormData) -> Response:
         )
     )
     if receipt:
-        if receipt.message != draft.message:
+        if receipt.author_id != request.state.account.id or receipt.message != draft.message:
             return recover_draft(request, plan.id, {"Question": draft.message}, reader=True)
     else:
-        db.add(Question(plan_id=plan_id, generation=share.generation, **draft.model_dump()))
+        db.add(
+            Question(
+                author_id=request.state.account.id,
+                plan_id=plan_id,
+                generation=share.generation,
+                **draft.model_dump(),
+            )
+        )
         db.commit()
     return redirect
 
@@ -92,10 +98,10 @@ def review(
     question = db.scalar(
         select(Question).where(Question.id == question_id, Question.plan_id == plan_id)
     )
-    if question is None:
+    if question is None or question.author_id is None:
         raise HTTPException(404)
     share = db.get(Share, plan_id)
-    current = share and share.active and share.generation == question.generation
+    current = share and share.generation == question.generation
 
     def editor(
         status: int = 200, errors: dict[str, str] | None = None, problem: str = ""
@@ -127,10 +133,9 @@ def review(
         except ValidationError as exc:
             return editor(422, field_errors(exc))
         if question.answered_at:
-            if (draft.topic, draft.answer) == (question.topic, question.answer):
+            if draft.answer == question.answer:
                 return destination
             return editor(409, problem="Another answer has already been published.")
-        question.topic = draft.topic
         question.answer = draft.answer
         question.answered_at = datetime.now(UTC)
     elif action == ("withdraw" if question.answered_at else "dismiss"):

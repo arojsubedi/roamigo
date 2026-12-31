@@ -1,7 +1,12 @@
+from fastapi.testclient import TestClient
 from playwright.sync_api import Browser, Page, expect
 
+from .conftest import join_plan
 
-def test_follow_suggest_and_revoke(owner_page: Page, browser: Browser) -> None:
+
+def test_follow_suggest_and_revoke(
+    owner_page: Page, browser: Browser, base_url: str, guest: TestClient
+) -> None:
     owner = owner_page
     owner.get_by_role("link", name="New plan").click()
     owner.get_by_label("Title").fill("Weekend by the lake")
@@ -17,16 +22,17 @@ def test_follow_suggest_and_revoke(owner_page: Page, browser: Browser) -> None:
     )
 
     reader = browser.new_page(viewport={"width": 320, "height": 760})
-    reader.goto(link)
-    expect(reader.get_by_label("Account menu")).to_have_count(0)
-    expect(reader.get_by_role("link", name="My plans")).to_have_count(0)
+    join_plan(reader, base_url, guest, link)
+    expect(reader.get_by_label("Account menu")).to_be_visible()
+    expect(reader.get_by_role("link", name="My plans")).to_be_visible()
     expect(reader.get_by_role("link", name="Suggest")).to_have_count(0)
-    owner.get_by_role("button", name="Enable suggestions").click()
-    expect(owner.get_by_role("button", name="Disable suggestions")).to_be_visible()
+    owner.get_by_role("checkbox", name="Suggest changes").check()
+    owner.get_by_role("button", name="Save permissions").click()
+    expect(owner.get_by_text("Suggestions only")).to_be_visible()
     reader.reload()
     reader.get_by_role("link", name="Suggest").click()
     reader.get_by_label("Your idea").fill("Meet beside the boat ramp?")
-    reader.get_by_label("Your name").fill("Jin")
+    expect(reader.get_by_label("Your name")).to_have_count(0)
     reader.get_by_role("button", name="Send suggestion").click()
     expect(reader.get_by_text("Sent to the organizer")).to_be_visible()
 
@@ -67,7 +73,9 @@ def test_share_page_loses_access_on_sign_out(owner_page: Page) -> None:
     assert "Private dinner" not in owner_page.content()
 
 
-def test_update_existing_stop_from_private_suggestion(owner_page: Page, browser: Browser) -> None:
+def test_update_existing_stop_from_private_suggestion(
+    owner_page: Page, browser: Browser, base_url: str, guest: TestClient
+) -> None:
     owner = owner_page
     owner.get_by_role("link", name="New plan").click()
     owner.get_by_label("Title").fill("Yellowstone")
@@ -83,14 +91,13 @@ def test_update_existing_stop_from_private_suggestion(owner_page: Page, browser:
     owner.get_by_label("Details").fill("Meet by the fireplace.")
     owner.get_by_role("button", name="Add item").click()
     owner.get_by_role("link", name="Share").click()
+    owner.get_by_role("checkbox", name="Suggest changes").check()
     owner.get_by_role("button", name="Create link").click()
-    owner.get_by_role("button", name="Enable suggestions").click()
-    expect(owner.get_by_role("button", name="Disable suggestions")).to_be_visible()
     reader = browser.new_page(viewport={"width": 320, "height": 740}, has_touch=True)
-    reader.goto(owner.get_by_label("Plan link").input_value())
+    join_plan(reader, base_url, guest, owner.get_by_label("Plan link").input_value())
     reader.get_by_role("link", name="Suggest").tap()
     reader.get_by_label("Your idea").fill("My bus is late. Could we meet at 09:15?")
-    reader.get_by_label("Your name").fill("Jin")
+    expect(reader.get_by_label("Your name")).to_have_count(0)
     reader.get_by_role("button", name="Send suggestion").tap()
     expect(reader.get_by_text("Sent to the organizer")).to_be_visible()
 
@@ -119,7 +126,9 @@ def test_update_existing_stop_from_private_suggestion(owner_page: Page, browser:
     reader.close()
 
 
-def test_suggest_a_specific_breakfast_without_scripts(owner_page: Page, browser: Browser) -> None:
+def test_suggest_a_specific_breakfast_without_scripts(
+    owner_page: Page, browser: Browser, base_url: str, guest: TestClient
+) -> None:
     owner = owner_page
     owner.set_viewport_size({"width": 1366, "height": 820})
     owner.get_by_role("link", name="New plan").click()
@@ -137,13 +146,12 @@ def test_suggest_a_specific_breakfast_without_scripts(owner_page: Page, browser:
         expect(owner.get_by_text(place)).to_be_visible()
 
     owner.get_by_role("link", name="Share").click()
+    owner.get_by_role("checkbox", name="Suggest changes").check()
     owner.get_by_role("button", name="Create link").click()
-    owner.get_by_role("button", name="Enable suggestions").click()
-    expect(owner.get_by_role("button", name="Disable suggestions")).to_be_visible()
     reader = browser.new_page(
         viewport={"width": 320, "height": 800}, has_touch=True, java_script_enabled=False
     )
-    reader.goto(owner.get_by_label("Plan link").input_value())
+    join_plan(reader, base_url, guest, owner.get_by_label("Plan link").input_value())
     reader.get_by_role("link", name="Suggest").tap()
     expect(reader.get_by_label("The whole day")).to_be_checked()
     breakfast = reader.get_by_role("radio", name="2. Breakfast 09:00 · Visitor Center")
@@ -168,3 +176,43 @@ def test_suggest_a_specific_breakfast_without_scripts(owner_page: Page, browser:
     expect(reader.locator(".time")).to_have_text(["08:00", "09:15"])
     assert "Could we start" not in reader.content()
     reader.close()
+
+
+def test_add_by_copied_username_without_link(
+    owner_page: Page, base_url: str, guest: TestClient, browser: Browser
+) -> None:
+    page = browser.new_page(base_url=base_url, viewport={"width": 320, "height": 760})
+    page.context.add_cookies(
+        [{"name": "roamigo", "url": base_url, "value": guest.cookies["roamigo"]}]
+    )
+    page.goto("/profile")
+    page.context.grant_permissions(["clipboard-read", "clipboard-write"])
+    page.get_by_role("button", name="Copy username").click()
+    expect(page.get_by_text("Username copied.")).to_be_visible()
+    handle = page.evaluate("navigator.clipboard.readText()")
+    assert handle.startswith("@jin")
+    page.get_by_role("link", name="My plans").click()
+    owner = owner_page
+    owner.goto("/plans/new")
+    owner.get_by_label("Title").fill("Class picnic")
+    owner.get_by_role("button", name="Create plan").click()
+    owner.get_by_role("link", name="Share").click()
+    owner.get_by_role("checkbox", name="Ask questions").check()
+    field = owner.get_by_label("Add by username")
+    field.fill("@not_registered")
+    field.press("Enter")
+    expect(owner.get_by_role("alert")).to_be_visible()
+    expect(owner.get_by_role("checkbox", name="Ask questions")).to_be_checked()
+    field.fill(handle)
+    field.press("Enter")
+    expect(owner.get_by_text(handle + " · Direct")).to_be_visible()
+    expect(owner.get_by_label("Plan link")).to_have_count(0)
+    page.reload()
+    page.get_by_role("link", name="Class picnic").click()
+    expect(page.get_by_role("link", name="Ask a question")).to_be_visible()
+    expect(page.get_by_role("link", name="Suggest")).to_have_count(0)
+    owner.get_by_role("button", name="Remove " + handle).click()
+    expect(owner.get_by_text("Access removed.")).to_be_visible()
+    page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    expect(page.get_by_text("This plan is unavailable.")).to_be_visible()
+    page.close()

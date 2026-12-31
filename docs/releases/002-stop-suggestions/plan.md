@@ -8,8 +8,8 @@ Jin can ask to move Saturday’s breakfast to 09:15 without retyping which break
 
 ## Interaction
 
-- Keep the existing **Suggest** action. On its form, offer an optional **About** choice when there are relevant stops. Default to the whole day or, for an undated plan, the whole plan. List that day’s items in itinerary order, or unscheduled items on an undated plan. Include time and place when available and distinguish duplicates by their displayed order. Keep the message private and the name optional.
-- In the owner’s existing private review, identify the referenced stop and offer **Review change** to open its current saved fields. Keep the separate options to choose another item, add one or dismiss. Never copy the guest’s text into published fields. Only an explicit organizer save changes the schedule.
+- Keep the existing **Suggest** action. On its form, offer an optional **About** choice when there are relevant stops. Default to the whole day or, for an undated plan, the whole plan. List that day’s items in itinerary order, or unscheduled items on an undated plan. Include time and place when available and distinguish duplicates by their displayed order. Attribute the private message to the signed-in username.
+- In the owner’s existing private review, identify the referenced stop and offer **Review change** to open its current saved fields. Keep the separate options to choose another item, add one or dismiss. Never copy the participant’s text into published fields. Only an explicit organizer save changes the schedule.
 - A moved stop keeps its identity. Keep the idea under its original day using the existing fallback when dates change. Show the current date and time in review. If the stop has been removed, keep the message, explain that the stop is gone and offer ordinary review. Never match by title or automatically recreate a stop.
 - Read-only and questions-only links stay unchanged. A teacher can continue to answer questions without accepting suggestions. No new controls appear on itinerary rows.
 
@@ -17,7 +17,7 @@ Jin can ask to move Saturday’s breakfast to 09:15 without retyping which break
 
 1. Keep an optional item foreign key on each suggestion. Clear it when the item is deleted. Use the original submitted ID only to compare retries and distinguish removed stops from general suggestions. Retain no copy of deleted meeting details. Test migration against existing ideas and plan deletion.
 2. Under the existing plan lock, check the active grant, generation and suggestions setting. For an identical committed retry, return the existing receipt even if the stop moved. Include the target in retry comparison. For a new submission, verify that the chosen stop still belongs to this plan and the selected day, including the undated case. If the selection became unavailable, preserve the draft and require explicit reselection or removal of the reference. Keep the existing whole-plan confirmation if the day vanished. Give no information about another plan.
-3. Reuse the current review editor, revision comparison, overlap checks and atomic save. The reference is a hint for the organizer. It grants no editing authority. Keep the guest form usable without JavaScript and check [Daybook](../../design/principles.md) layout, labels and focus on mobile and desktop.
+3. Reuse the current review editor, revision comparison, overlap checks and atomic save. The reference is a hint for the organizer. It grants no editing authority. Keep the participant form usable without JavaScript and check [Daybook](../../design/principles.md) layout, labels and focus on mobile and desktop.
 
 | Scenario | Observable result |
 | --- | --- |

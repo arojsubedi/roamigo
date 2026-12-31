@@ -349,3 +349,7 @@ summary { padding-block: 1rem; }
   accent-color: var(--rust);
 }
 .subject-list .muted { display: block; }
+
+.member-entry input { flex: 1 1 10rem; min-width: 0; }
+[data-copy-username] { justify-self: start; }
+[data-current] { margin-inline-start: .5rem; }

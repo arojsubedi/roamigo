@@ -1,0 +1,17 @@
+{% extends 'base.html' %}
+{% block title %}Join plan{% endblock %}
+{% block content %}
+<section class="stack narrow" data-editor data-source="{{ request.url.path }}">
+  <header>
+    <p class="eyebrow">Invitation{% if organizer %} from @{{ organizer }}{% endif %}</p>
+    <h1>{{ title }}</h1>
+  </header>
+  <p>Join as @{{ request.state.account.username }} to see the itinerary in My plans. The organizer will see your username.</p>
+  <form method="post" class="actions" data-save>
+    {{ csrf_input(request) }}
+    <input type="hidden" name="generation" value="{{ generation }}">
+    <button class="button">Join plan</button>
+    <a href="/plans">Not now</a>
+  </form>
+</section>
+{% endblock %}

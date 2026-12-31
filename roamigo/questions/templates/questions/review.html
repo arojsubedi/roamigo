@@ -7,15 +7,14 @@
   <p class="eyebrow">{{ plan.title }}</p>
   <h1>{{ 'Published answer' if question.answer else 'Answer a question' }}</h1>
   <div>
-    <h2>Private message</h2>
+    <h2>Asked by @{{ question.asker }}</h2>
     <p class="notes">{{ question.message }}</p>
   </div>
   {% if problem %}
     <div class="stack" data-editor data-source="/plans/{{ plan.id }}">
       <p class="notice" role="alert">{{ problem }}</p>
-      {% if values.answer or values.topic %}
+      {% if values.answer %}
         <h2>Your draft</h2>
-        <p>{{ values.topic }}</p>
         <p class="notes">{{ values.answer }}</p>
       {% endif %}
     </div>
@@ -24,7 +23,6 @@
       {{ csrf_input(request) }}
       <input type="hidden" name="revision" value="{{ plan.revision }}">
       {% if question.answer %}
-        <h2>{{ question.topic }}</h2>
         <p class="notes">{{ question.answer }}</p>
         <p>Withdrawing removes this question and answer from the shared plan.</p>
         <div class="actions">
@@ -35,8 +33,7 @@
         {% if conflict %}
           <p role="alert" class="notice">The plan changed. <a href="/plans/{{ plan.id }}" target="_blank" rel="noopener">Check the schedule in a new tab</a> before publishing.</p>
         {% endif %}
-        <p>Anyone with the link can see the two fields below. Leave out personal details. To change the schedule, edit the item separately.</p>
-        {{ field('topic', 'Public question', values.topic, length=200, required=True) }}
+        <p>Everyone on this plan will see your answer as @{{ request.state.account.username }}, the organizer.</p>
         {{ field('answer', 'Your answer', values.answer, 'textarea', length=1000, required=True) }}
         <div class="actions">
           <button class="button" name="action" value="publish">Publish answer</button>

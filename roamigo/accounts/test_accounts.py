@@ -13,14 +13,14 @@ from tests.helpers import form
 
 
 def test_post_requires_own_csrf_and_valid_session(
-    client: TestClient, guest: TestClient, db: Session
+    client: TestClient, anonymous: TestClient, db: Session
 ) -> None:
     url = "/plans/new"
     draft = form(client.get(url)) | {"title": "Private"}
     assert client.post(url, data={"title": "Bad"}).status_code == 403
-    wrong = form(guest.get("/"))["csrf"]
+    wrong = form(anonymous.get("/"))["csrf"]
     assert client.post(url, data=draft | {"csrf": wrong}).status_code == 403
-    assert guest.post(url, data=draft | {"csrf": wrong}).status_code == 401
+    assert anonymous.post(url, data=draft | {"csrf": wrong}).status_code == 401
     assert "Private" not in client.get("/plans").text
     key = sha256(client.cookies["roamigo"].encode()).hexdigest()
     session = db.get(BrowserSession, key)
@@ -51,19 +51,19 @@ def test_transport_and_private_headers(settings: Settings) -> None:
         assert page.headers["referrer-policy"] == "no-referrer"
 
 
-def test_invalid_email_is_rate_limited(guest: TestClient) -> None:
-    data = form(guest.get("/")) | {"email": "incomplete"}
+def test_invalid_email_is_rate_limited(anonymous: TestClient) -> None:
+    data = form(anonymous.get("/")) | {"email": "incomplete"}
     with patch("roamigo.accounts.auth.time") as clock:
         clock.time.return_value = 3600
         for _ in range(10):
-            assert guest.post("/login", data=data).status_code == 422
-        assert guest.post("/login", data=data).status_code == 429
+            assert anonymous.post("/login", data=data).status_code == 422
+        assert anonymous.post("/login", data=data).status_code == 429
 
 
 def test_profile_is_private_and_only_display_name_is_editable(
-    client: TestClient, other_client: TestClient, guest: TestClient, db: Session
+    client: TestClient, other_client: TestClient, anonymous: TestClient, db: Session
 ) -> None:
-    assert guest.get("/profile").headers["location"] == "/"
+    assert anonymous.get("/profile").headers["location"] == "/"
     profile = client.get("/profile")
     key = sha256(client.cookies["roamigo"].encode()).hexdigest()
     session = db.get(BrowserSession, key)
@@ -123,3 +123,23 @@ def test_mailpit_guidance_only_with_local_app_and_auth(settings: Settings) -> No
             assert response.status_code == 200
             assert ("Check Mailpit" in response.text) == show_inbox
             assert ('href="http://localhost:8025"' in response.text) == show_inbox
+
+
+def test_username_is_required_unique_and_stable(app: FastAPI, client: TestClient) -> None:
+    from conftest import signed_in
+    from tests.helpers import username
+
+    pending = signed_in(app, "new", complete=False)
+    assert pending.get("/plans").headers["location"] == "/profile"
+    data = form(pending.get("/profile"))
+    assert pending.post("/plans/new", data=data | {"title": "Draft"}).status_code == 403
+    for invalid in ("", "a", "a b", "name@example.com", "a" * 31):
+        assert pending.post("/profile", data=data | {"username": invalid}).status_code == 422
+    duplicate = username(client).upper()
+    taken = pending.post("/profile", data=data | {"username": duplicate})
+    assert taken.status_code == 409 and "taken" in taken.text
+    name = duplicate[:8] + "_new"
+    assert pending.post("/profile", data=data | {"username": name}).status_code == 303
+    assert username(pending) == name.lower()
+    pending.post("/profile", data=data | {"username": "another"})
+    assert username(pending) == name.lower()

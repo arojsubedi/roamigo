@@ -5,6 +5,8 @@ from playwright.sync_api import Browser, Page, Route, expect
 
 from tests.helpers import change, form, link
 
+from .conftest import join_plan
+
 
 def test_switching_itinerary_days_keeps_the_page(owner_page: Page) -> None:
     page = owner_page
@@ -51,7 +53,7 @@ def test_switching_itinerary_days_keeps_the_page(owner_page: Page) -> None:
 
 
 def test_reader_day_links_work_offline_and_without_javascript(
-    browser: Browser, base_url: str, client: TestClient
+    browser: Browser, base_url: str, client: TestClient, guest: TestClient, other_client: TestClient
 ) -> None:
     plan = client.post(
         "/plans/new",
@@ -64,7 +66,7 @@ def test_reader_day_links_work_offline_and_without_javascript(
     reader = browser.new_page(
         base_url=base_url, viewport={"width": 320, "height": 740}, has_touch=True
     )
-    reader.goto(share_path)
+    join_plan(reader, base_url, guest, share_path)
     reader.context.set_offline(True)
     reader.get_by_role("link", name="Sun, Jan 3").tap()
     expect(reader.get_by_role("heading", name="Sunday, January 3")).to_be_visible()
@@ -73,7 +75,7 @@ def test_reader_day_links_work_offline_and_without_javascript(
     reader.close()
 
     fallback = browser.new_page(base_url=base_url, java_script_enabled=False)
-    fallback.goto(share_path)
+    join_plan(fallback, base_url, other_client, share_path)
     fallback.get_by_role("link", name="Sat, Jan 2").click()
     expect(fallback.get_by_role("heading", name="Saturday, January 2")).to_be_visible()
     expect(fallback.get_by_role("heading", name="Sunday, January 3")).to_be_hidden()
@@ -90,7 +92,8 @@ def test_mobile_day_change_and_unscheduling(owner_page: Page) -> None:
     page.get_by_role("button", name="Create plan").click()
     page.get_by_role("link", name="Sun, Apr 11").click()
     page.get_by_role("link", name="Add an item", exact=True).click()
-    expect(page.get_by_label("Date", exact=True)).to_have_value("2027-04-11")
+    expect(page.get_by_label("Date", exact=True)).to_have_count(0)
+    expect(page.get_by_text("Sunday, April 11, 2027")).to_be_visible()
     page.get_by_label("Name").fill("Train")
     page.get_by_label("Start time").fill("10:00")
     page.get_by_role("button", name="Add item").click()
@@ -98,6 +101,11 @@ def test_mobile_day_change_and_unscheduling(owner_page: Page) -> None:
 
     sunday = page.get_by_role("link", name="Sun, Apr 11")
     page.get_by_role("link", name="Edit Train").click()
+    picker = page.get_by_label("Date", exact=True)
+    expect(picker).to_have_attribute("min", "2027-04-10")
+    expect(picker).to_have_attribute("max", "2027-04-11")
+    picker.fill("2027-04-12")
+    assert picker.evaluate("input => input.validity.rangeOverflow")
     page.get_by_role("link", name="Back to plan").click()
     expect(sunday).to_have_attribute("aria-current", "page")
     page.get_by_role("link", name="All days").click()

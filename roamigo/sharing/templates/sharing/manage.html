@@ -1,13 +1,62 @@
 {% extends "base.html" %}
 {% block back_link %}{{ back('/plans/' ~ plan.id ~ day_query) }}{% endblock %}
 {% block title %}Share {{ plan.title }}{% endblock %}
+{% macro receipt() %}
+  {{ csrf_input(request) }}
+  <input type="hidden" name="generation" value="{{ share.generation if share else 0 }}">
+  <input type="hidden" name="previous" value="{{ permissions }}">
+  <input type="hidden" name="submission_id" value="{{ submission_id }}">
+{% endmacro %}
 {% block content %}
-<section class="narrow stack" data-refresh data-sharing="{{ plan.revision }}:{{ share.generation if share else 0 }}:{{ share.suggestions if share else false }}:{{ share.questions if share else false }}">
-  <h1>Share {{ plan.title }}</h1>
-  <p>Anyone with the link, including someone it’s forwarded to, can read the dates, schedule, meeting places and notes without signing in.</p>
+<section class="narrow stack" data-refresh data-sharing="{{ plan.revision }}:{{ share.generation if share else 0 }}:{{ permissions }}:{{ url is not none }}">
+  <header>
+    <p class="eyebrow">Share plan</p>
+    <h1>{{ plan.title }}</h1>
+  </header>
+  <form method="post" action="/plans/{{ plan.id }}/share{{ day_query }}" class="stack" data-save data-permissions>
+    {{ receipt() }}
+    {% set settings = draft or share %}
+    <fieldset class="subjects">
+      <legend>Participation</legend>
+      <p class="muted">Only you can edit the itinerary. These choices apply to everyone you add or invite.</p>
+      <div class="subject-list">
+        <label>
+          <input type="checkbox" name="questions" {% if settings and settings.questions %}checked{% endif %}>
+          <span>Ask questions<span class="muted">Everyone sees questions, answers and usernames.</span></span>
+        </label>
+        <label>
+          <input type="checkbox" name="suggestions" {% if settings and settings.suggestions %}checked{% endif %}>
+          <span>Suggest changes<span class="muted">Only you see suggestions and who sent them.</span></span>
+        </label>
+      </div>
+      {% if share and share.generation %}
+        <button class="text-button" name="action" value="save">Save permissions</button>
+        <span class="muted" data-current>{{ ['View only', 'Questions only', 'Suggestions only', 'Questions and suggestions'][permissions] }}</span>
+      {% endif %}
+    </fieldset>
+    <div class="field">
+      <label for="member">Add by username</label>
+      <div class="actions member-entry">
+        <input id="member" name="username" placeholder="@username" autocapitalize="none" autocomplete="off" spellcheck="false" value="{{ draft.username if draft else '' }}"
+          {% if error %}aria-invalid="true" aria-describedby="member-error"{% endif %}>
+        <button class="button secondary" name="action" value="add">Add person</button>
+      </div>
+      {% if request.query_params.get('added') and not error %}<p role="status">Person added. <a href="#people">See who has access</a></p>{% endif %}
+      {% if request.query_params.get('removed') and not error %}<p role="status">Access removed.</p>{% endif %}
+      {% if error %}<p class="error" role="alert" id="member-error">{{ error }}</p>{% endif %}
+    </div>
+    {% if not url %}
+      <div class="setting">
+        <h2>Invite by link</h2>
+        <p>Anyone with the link can sign in and join, even if it’s forwarded.</p>
+        <button class="button" name="action" value="issue">Create link</button>
+      </div>
+    {% endif %}
+  </form>
   {% if url %}
     <div class="field">
       <label for="share-url">Plan link</label>
+      <p class="muted">Anyone with this link can sign in and join, even if it’s forwarded.</p>
       <input id="share-url" type="url" value="{{ url }}" readonly>
     </div>
     <div class="actions">
@@ -15,37 +64,29 @@
       <button type="button" class="button secondary" data-share hidden>Share link</button>
     </div>
     <p role="status" id="share-status"></p>
+    <details class="setting">
+      <summary>Manage link access</summary>
+      <p>Replacing or stopping the link removes people who joined by link and archives questions and answers. People added directly keep access. Participation settings stay the same.</p>
+      <form method="post" class="actions" data-save>
+        {{ receipt() }}
+        <button class="button secondary" name="action" value="replace">Replace link</button>
+        <button class="button danger" name="action" value="revoke">Stop sharing by link</button>
+      </form>
+    </details>
   {% endif %}
-  <form method="post" action="/plans/{{ plan.id }}/share{{ day_query }}" class="stack" data-save>
-    {{ csrf_input(request) }}
-    <input type="hidden" name="generation" value="{{ share.generation if share else 0 }}">
-    <input type="hidden" name="submission_id" value="{{ submission_id }}">
-    {% if url %}
-      <section class="setting">
-        <h2>Questions</h2>
-        <p>{% if share.questions %}Anyone with this link can ask you privately. Closing questions keeps your published answers visible.{% else %}Let anyone with this link ask you privately. Only you can publish answers for the group.{% endif %}</p>
-        <button class="button secondary" name="action" value="{{ 'close_questions' if share.questions else 'open_questions' }}">
-          {{ 'Close questions' if share.questions else 'Allow questions' }}
-        </button>
-      </section>
-      <section class="setting">
-        <h2>Private suggestions</h2>
-        <p>Suggestions are {{ 'on' if share.suggestions else 'off' }}. When enabled, anyone with this link can send you an idea. Only you can see it.</p>
-        <button class="button secondary" name="action" value="{{ 'disable' if share.suggestions else 'enable' }}">
-          {{ 'Disable' if share.suggestions else 'Enable' }} suggestions
-        </button>
-      </section>
-      <details>
-        <summary>Manage link access</summary>
-        <p>Replacing or stopping this link blocks future requests and turns questions and suggestions off. Previous questions and answers stay private to you. Readers lose access on their next check. They may already have copied details.</p>
-        <div class="actions">
-          <button class="button secondary" name="action" value="replace">Replace link</button>
-          <button class="button danger" name="action" value="revoke">Stop sharing</button>
-        </div>
-      </details>
-    {% else %}
-      <button class="button" name="action" value="issue">Create link</button>
-    {% endif %}
-  </form>
+  {% if members %}
+    <section class="setting" id="people">
+      <h2>People with access</h2>
+      {% if url %}<p class="muted">Removed people can rejoin with an active link.</p>{% endif %}
+      {% for member in members %}
+        <form method="post" class="row" data-save>
+          {{ receipt() }}
+          <input type="hidden" name="username" value="{{ member.username }}">
+          <span>@{{ member.username }} · {{ 'Direct' if member.generation is none else 'By link' }}</span>
+          <button class="text-button" name="action" value="remove" aria-label="Remove @{{ member.username }}">Remove</button>
+        </form>
+      {% endfor %}
+    </section>
+  {% endif %}
 </section>
 {% endblock %}

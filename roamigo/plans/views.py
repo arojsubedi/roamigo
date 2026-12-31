@@ -7,6 +7,7 @@ from fastapi import Request, Response
 from sqlalchemy import Row, select
 from sqlalchemy.orm import Session
 
+from roamigo.accounts.models import Account
 from roamigo.ui import recover_draft, render
 
 from .forms import PlanInput
@@ -63,6 +64,9 @@ def render_plan(
         items_by_id={item.id: item for rows in agenda.values() for item in rows}
         if not reader
         else {},
+        organizer=db.scalar(select(Account.username).where(Account.id == plan.owner_id))
+        if extra.get("answers")
+        else None,
         reader=reader,
         **extra,
     )

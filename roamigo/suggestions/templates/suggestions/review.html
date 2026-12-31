@@ -25,7 +25,7 @@
     <h1>{{ 'Update an item' if item else 'Review idea' }}</h1>
   </header>
   <div class="private-idea">
-    <p class="muted">Private suggestion{% if idea.day %} · {{ idea.day.strftime('%b %d, %Y') }}{% endif %}</p>
+    <p class="muted">Private suggestion{% if idea.author_id %} from @{{ idea.sender }}{% endif %}{% if idea.day %} · {{ idea.day.strftime('%a, %b %d, %Y') }}{% endif %}</p>
     <p class="notes">{{ idea.message }}</p>
     {% if idea.submitted_item_id and not idea.item_id %}<p class="muted">The suggested stop was removed.</p>{% endif %}
     {% if item and idea.item_id == item.id %}<a class="text-button" href="{{ review_url }}">Choose another item or add one</a>{% endif %}
@@ -42,7 +42,7 @@
           <li>
             <a class="row" href="{{ review_url }}?item_id={{ choice.id }}">
               <span><span class="choice-name">{{ choice.name }}</span>{% if choice.place %}<br><span class="muted">{{ choice.place }}</span>{% endif %}</span>
-              <span class="muted">{{ choice.day.strftime('%b %d, %Y') if choice.day else 'Unscheduled' }}{% if choice.start_time %} · {{ choice.hours }}{% endif %}</span>
+              <span class="muted">{{ choice.day.strftime('%a, %b %d, %Y') if choice.day else 'Unscheduled' }}{% if choice.start_time %} · {{ choice.hours }}{% endif %}</span>
             </a>
           </li>
         {% endfor %}

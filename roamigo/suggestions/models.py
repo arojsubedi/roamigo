@@ -16,6 +16,7 @@ class Idea(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     plan_id: Mapped[int] = mapped_column(ForeignKey("plans.id", ondelete="CASCADE"))
+    author_id: Mapped[int | None] = mapped_column(ForeignKey("accounts.id"))
     generation: Mapped[int]
     submission_id: Mapped[UUID]
     day: Mapped[date | None]

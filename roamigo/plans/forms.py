@@ -21,7 +21,6 @@ def field_errors(exc: ValidationError) -> dict[str, str]:
             message = {
                 "title": "Enter a title.",
                 "message": "Enter a question.",
-                "topic": "Enter a public question.",
                 "answer": "Enter an answer.",
             }.get(field, "Enter a name.")
         elif error["type"] == "string_too_long":

@@ -1,9 +1,10 @@
 from datetime import UTC, datetime
 from uuid import UUID
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, UniqueConstraint
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, UniqueConstraint, select
+from sqlalchemy.orm import Mapped, column_property, mapped_column
 
+from roamigo.accounts.models import Account
 from roamigo.db import Base
 
 
@@ -12,14 +13,17 @@ class Question(Base):
     __table_args__ = (
         UniqueConstraint("plan_id", "generation", "submission_id"),
         CheckConstraint(
-            "(topic IS NULL AND answer IS NULL AND answered_at IS NULL) OR "
-            "(topic IS NOT NULL AND answer IS NOT NULL AND answered_at IS NOT NULL)",
+            "(answer IS NULL) = (answered_at IS NULL)",
             name="complete_answer",
         ),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     plan_id: Mapped[int] = mapped_column(ForeignKey("plans.id", ondelete="CASCADE"))
+    author_id: Mapped[int | None] = mapped_column(ForeignKey("accounts.id"))
+    asker = column_property(
+        select(Account.username).where(Account.id == author_id).scalar_subquery()
+    )
     generation: Mapped[int]
     submission_id: Mapped[UUID]
     message: Mapped[str]

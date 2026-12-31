@@ -8,6 +8,7 @@ from sqlalchemy import select
 from roamigo.accounts.auth import Owner
 from roamigo.db import DB
 from roamigo.questions.views import owner_questions
+from roamigo.sharing.models import Share, SharedAccess
 from roamigo.suggestions.routes import owner_ideas
 from roamigo.ui import recover_draft, render
 
@@ -23,7 +24,7 @@ from .service import (
     reserve_creation,
     save_item,
 )
-from .views import day_query, recover_item, render_plan
+from .views import day_query, recover_item, render_plan, selected_day
 
 router = APIRouter(prefix="/plans")
 IDEAS = {"weekend": "Weekend away", "dinner": "Dinner with friends", "day-trip": "Day trip"}
@@ -36,7 +37,18 @@ def my_plans(request: Request, db: DB, owner: Owner) -> Response:
         .where(Plan.owner_id == owner.id)
         .order_by(Plan.updated_at.desc(), Plan.id.desc())
     ).all()
-    return render(request, "plans/index.html", plans=plans)
+    shared = db.scalars(
+        select(Plan)
+        .join(SharedAccess)
+        .join(Share, Share.plan_id == Plan.id)
+        .where(
+            SharedAccess.account_id == owner.id,
+            SharedAccess.generation.is_(None)
+            | (Share.active & (Share.generation == SharedAccess.generation)),
+        )
+        .order_by(Plan.updated_at.desc(), Plan.id.desc())
+    ).all()
+    return render(request, "plans/index.html", plans=plans, shared=shared)
 
 
 @router.get("/new")
@@ -162,11 +174,18 @@ def item_form(
     request: Request, db: DB, plan: Plan, values: FormData, item: Item | None = None
 ) -> Response:
     stale = request.method == "POST" and values.get("revision") != str(plan.revision)
+    requested = request.query_params.get("day") if item is None else None
+    fixed_day = selected_day(plan, requested)
+    if fixed_day:
+        values = values | {"day": fixed_day.isoformat()}
+    elif requested and requested != "all" and request.method == "GET":
+        raise HTTPException(404, "This day is no longer in the plan.")
 
     def editor(errors: dict[str, str] | None = None) -> Response:
         return render(
             request,
             "plans/edit_item.html",
+            fixed_day=fixed_day,
             day_query=day_query(request, plan),
             status_code=409 if stale else 422 if errors else 200,
             submission_id=values.get("submission_id") or uuid4(),
@@ -176,7 +195,7 @@ def item_form(
             errors=errors or {},
             values=values
             if request.method == "POST"
-            else item or {"day": request.query_params.get("day")},
+            else item or {"day": plan.start_date if plan.start_date == plan.end_date else None},
         )
 
     if request.method == "GET":

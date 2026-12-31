@@ -23,7 +23,7 @@ uv run uvicorn roamigo.main:create_app --factory --no-access-log --reload
 
 Setup installs the locked Python environment, creates a private `.env` on first use, starts PostgreSQL, Supabase Auth and local mail, then applies Alembic migrations. Rerun it after pulling changes. The [readiness check](http://127.0.0.1:8000/ready) reports whether the database is on the current revision.
 
-Open [Roamigo](http://127.0.0.1:8000), enter a disposable address such as `maya@example.com`, and get the one-time code from [Mailpit](http://127.0.0.1:8025). Mail stays local. Create a plan and open its link in a private browser window to check the reader view. Anyone with the link can read that plan.
+Open [Roamigo](http://127.0.0.1:8000), enter a disposable address such as `maya@example.com`, and get the one-time code from [Mailpit](http://127.0.0.1:8025). Mail stays local. Choose a username, create a plan and open its invitation in a private browser window. Sign in with a second address and join to check the reader view.
 
 Stop Uvicorn with Ctrl+C. Run `docker compose down` to stop the services and retain local data.
 

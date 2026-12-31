@@ -1,9 +1,11 @@
-{% macro field(name, label, value='', type='text', length=None, required=False, hint='') -%}
+{% macro field(name, label, value='', type='text', length=None, required=False, hint='', minimum=None, maximum=None) -%}
   <div class="field">
     <label for="{{ name }}">{{ label }}</label>
     {% if hint %}<span class="muted" id="{{ name }}-hint">{{ hint }}</span>{% endif %}
     {% set common -%}
         id="{{ name }}" name="{{ name }}"
+        {% if minimum %}min="{{ minimum }}"{% endif %}
+        {% if maximum %}max="{{ maximum }}"{% endif %}
         {% if length %}maxlength="{{ length }}"{% endif %}
         {% if required %}required{% endif %}
         {% if errors.get(name) %}aria-invalid="true"{% endif %}

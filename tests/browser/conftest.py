@@ -59,3 +59,12 @@ def owner_page(browser: Browser, base_url: str, client: "TestClient") -> Iterato
     page.goto("/plans")
     yield page
     context.close()
+
+
+def join_plan(page: Page, base_url: str, account: TestClient, link: str) -> None:
+    page.context.add_cookies(
+        [{"name": "roamigo", "url": base_url, "value": account.cookies["roamigo"]}]
+    )
+    page.goto(link)
+    page.get_by_role("button", name="Join plan").click()
+    page.wait_for_url("**/read/*")

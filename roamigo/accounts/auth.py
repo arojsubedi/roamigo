@@ -5,6 +5,7 @@ from hashlib import sha256
 from typing import Annotated
 
 from fastapi import Depends, HTTPException, Request
+from pydantic import StringConstraints, TypeAdapter
 from sqlalchemy import delete
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
@@ -32,6 +33,9 @@ def load_session(request: Request, db: DB) -> None:
     else:
         db.execute(delete(BrowserSession).where(BrowserSession.expires <= datetime.now(UTC)))
         new_session(request, db)
+    # Error pages may render after a failed transaction detached the session.
+    request.state.signed_in = request.state.session.account_id is not None
+    request.state.csrf = request.state.session.csrf
 
 
 async def check_csrf(request: Request, _: Annotated[None, Depends(load_session)]) -> None:
@@ -43,7 +47,7 @@ async def check_csrf(request: Request, _: Annotated[None, Depends(load_session)]
             raise HTTPException(403)
 
 
-def require_owner(request: Request, db: DB) -> Account:
+def require_account(request: Request, db: DB) -> Account:
     account_id = request.state.session.account_id
     if account_id is None:
         raise HTTPException(401)
@@ -53,7 +57,20 @@ def require_owner(request: Request, db: DB) -> Account:
     return account
 
 
-Owner = Annotated[Account, Depends(require_owner)]
+SignedIn = Annotated[Account, Depends(require_account)]
+
+
+def require_profile(request: Request, db: DB) -> Account:
+    account = require_account(request, db)
+    if not account.username:
+        if request.method == "GET":
+            raise HTTPException(303, headers={"Location": "/profile"})
+        raise HTTPException(403, "Complete your profile before continuing.")
+    request.state.account = account
+    return account
+
+
+Owner = Annotated[Account, Depends(require_profile)]
 
 
 def limit(request: Request, db: Session, action: str, maximum: int) -> None:
@@ -70,3 +87,10 @@ def limit(request: Request, db: Session, action: str, maximum: int) -> None:
     db.commit()
     if count is not None and count > maximum:
         raise HTTPException(429)
+
+
+Username = Annotated[str, StringConstraints(pattern=r"^[a-z0-9_]{3,30}$")]
+
+
+def normalize_username(value: str) -> str:
+    return TypeAdapter(Username).validate_python(value.strip().removeprefix("@").lower())

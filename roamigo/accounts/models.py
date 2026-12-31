@@ -17,6 +17,7 @@ class Account(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     subject: Mapped[UUID] = mapped_column(unique=True)
     email: Mapped[str]
+    username: Mapped[str | None] = mapped_column(String(30), unique=True)
     display_name: Mapped[str | None] = mapped_column(String(80))
 
 

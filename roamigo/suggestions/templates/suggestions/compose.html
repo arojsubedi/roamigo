@@ -17,7 +17,7 @@
   {% if stale %}
     <p role="alert" class="notice">That day is no longer in the plan. You can send your idea for the whole plan instead.</p>
   {% endif %}
-  <p>Only the organizer can read your suggestion.</p>
+  <p>Only the organizer will see your suggestion and your username, @{{ request.state.account.username }}.</p>
   <form method="post" action="/read/{{ plan_id }}/suggest" class="stack" data-save data-editor data-source="/read/{{ plan_id }}">
     {{ csrf_input(request) }}
     <input type="hidden" name="day" value="{{ day or '' }}">
@@ -25,7 +25,7 @@
     <input type="hidden" name="generation" value="{{ generation }}">
     {% if not stale and (choices or errors.item_id) %}
       <fieldset class="subjects">
-        <legend>About{% if day %} · {{ day.strftime('%a, %b') }} {{ day.day }}{% endif %}</legend>
+        <legend>About{% if day %} · {{ day.strftime('%A, %B') }} {{ day.day }}, {{ day.year }}{% endif %}</legend>
         {% if errors.item_id %}<p class="error" id="item-error" role="alert">{{ errors.item_id }}</p>{% endif %}
         <div class="subject-list">
           <label>
@@ -45,10 +45,9 @@
         </div>
       </fieldset>
     {% elif day %}
-      <p>{{ day.strftime('%A, %B') }} {{ day.day }}</p>
+      <p>{{ day.strftime('%A, %B') }} {{ day.day }}, {{ day.year }}</p>
     {% endif %}
     {{ field('message', 'Your idea', values.get('message'), 'textarea', length=200, required=True) }}
-    {{ field('sender', 'Your name (optional)', values.get('sender'), length=80) }}
     <div class="actions">
       <button class="button">{{ 'Send for the whole plan' if stale else 'Send suggestion' }}</button>
       <a href="/read/{{ plan_id }}">Cancel</a>

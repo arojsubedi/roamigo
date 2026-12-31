@@ -8,17 +8,23 @@ from roamigo.sharing.models import Share
 from .models import Question
 
 
-def public_answers(db: Session, share: Share) -> list[Row[Any]]:
+def shared_questions(db: Session, share: Share) -> list[Row[Any]]:
     return list(
         db.execute(
-            select(Question.topic, Question.answer, Question.answered_at)
+            select(
+                Question.asker,
+                Question.message,
+                Question.submitted_at,
+                Question.answer,
+                Question.answered_at,
+            )
             .where(
                 Question.plan_id == share.plan_id,
                 Question.generation == share.generation,
-                Question.answered_at.is_not(None),
+                Question.author_id.is_not(None),
                 Question.closed.is_(False),
             )
-            .order_by(Question.answered_at.desc())
+            .order_by(Question.submitted_at.desc())
         )
     )
 
@@ -39,7 +45,7 @@ def owner_questions(db: Session, plan_id: int) -> OwnerQuestions:
             .order_by(Question.answered_at.desc(), Question.id.desc())
         )
         for question in db.scalars(query):
-            if question.generation != share.generation:
+            if question.author_id is None or question.generation != share.generation:
                 groups["previous"].append(question)
             elif question.answered_at:
                 groups["answers"].append(question)

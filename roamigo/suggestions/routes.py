@@ -31,7 +31,6 @@ router = APIRouter()
 class Submission(Fields):
     submission_id: UUID
     message: str = Field(min_length=1, max_length=200)
-    sender: str = Field(default="", max_length=80)
     day: date | None = None
     item_id: int | None = Field(default=None, gt=0, le=2147483647)
 
@@ -137,9 +136,9 @@ def send(request: Request, db: DB, plan_id: int, form: FormData) -> Response:
     )
     redirect = RedirectResponse(f"/read/{plan.id}?sent=1", 303)
     if receipt:
-        if (receipt.message, receipt.sender, receipt.day, receipt.submitted_item_id) != (
+        if (receipt.message, receipt.author_id, receipt.day, receipt.submitted_item_id) != (
             draft.message,
-            draft.sender,
+            request.state.account.id,
             draft.day,
             draft.item_id,
         ):
@@ -157,7 +156,6 @@ def send(request: Request, db: DB, plan_id: int, form: FormData) -> Response:
                 {
                     "About": subject,
                     "Idea": draft.message,
-                    "Your name": draft.sender,
                     "Date": draft.day.isoformat() if draft.day else "",
                 },
                 reader=True,
@@ -173,6 +171,8 @@ def send(request: Request, db: DB, plan_id: int, form: FormData) -> Response:
         Idea(
             plan_id=plan.id,
             generation=share.generation,
+            author_id=request.state.account.id,
+            sender=request.state.account.username,
             submitted_item_id=draft.item_id,
             **draft.model_dump(),
         )

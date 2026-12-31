@@ -16,7 +16,7 @@
           <p class="muted">The suggested stop was removed.</p>
         {% endif %}
         <p class="notes">{{ idea.message }}</p>
-        {% if idea.sender %}<p class="muted">{{ idea.sender }} (unverified)</p>{% endif %}
+        {% if idea.sender %}<p class="muted">Suggested by {% if idea.author_id %}@{% endif %}{{ idea.sender }}{% if not idea.author_id %} (unverified){% endif %}</p>{% endif %}
         <form method="post" action="{{ url }}/dismiss" class="actions" data-save>
           {{ csrf_input(request) }}
           {% if target %}

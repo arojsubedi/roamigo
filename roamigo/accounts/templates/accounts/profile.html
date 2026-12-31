@@ -1,26 +1,42 @@
 {% extends "base.html" %}
-{% block back_link %}{{ back('/plans', 'My plans') }}{% endblock %}
+{% block back_link %}{% if account.username %}{{ back('/plans', 'My plans') }}{% endif %}{% endblock %}
 {% block title %}Profile{% endblock %}
 {% block content %}
 <section class="stack narrow">
-  <h1>Profile</h1>
+  <h1>{{ 'Profile' if account.username else 'Choose a username' }}</h1>
+  {% if account.username %}
+    <div class="field">
+      <label for="username">Username</label>
+      <input id="username" value="@{{ account.username }}" readonly>
+      <p class="muted">Share this username so organizers can add you to plans.</p>
+      <button type="button" class="text-button" data-copy-username hidden>Copy username</button>
+      <p role="status" id="copy-status"></p>
+    </div>
+  {% endif %}
   <div class="field">
     <strong>Verified email</strong>
-    <p>{{ email }}</p>
+    <p>{{ account.email }}</p>
   </div>
   <form class="stack" method="post" action="/profile" data-save data-editor data-source="/profile">
     {{ csrf_input(request) }}
-    <div class="field">
-      <label for="display-name">Display name (optional)</label>
-      <input id="display-name" name="display_name" autocomplete="nickname" maxlength="80"
-             value="{{ display_name or '' }}" aria-describedby="name-hint{% if error %} name-error{% endif %}"
-             {% if error %}aria-invalid="true"{% endif %}>
-      <p class="muted" id="name-hint">Only you can see your name and email.</p>
-      {% if error %}<p class="error" role="alert" id="name-error">{{ error }}</p>{% endif %}
-    </div>
-    <div class="actions">
-      <button class="button">Save changes</button>
-    </div>
+    {% if account.username %}
+      <div class="field">
+        <label for="display-name">Display name (optional)</label>
+        <input id="display-name" name="display_name" autocomplete="nickname" maxlength="80"
+               value="{{ display_name or '' }}" aria-describedby="name-hint{% if error %} name-error{% endif %}"
+               {% if error %}aria-invalid="true"{% endif %}>
+        <p class="muted" id="name-hint">Only you see your display name and email.</p>
+      </div>
+    {% else %}
+      <div class="field">
+        <label for="username">Username</label>
+        <input id="username" name="username" value="{{ username or '' }}" autocomplete="username" autocapitalize="none" spellcheck="false" required
+               aria-describedby="name-hint{% if error %} name-error{% endif %}" {% if error %}aria-invalid="true"{% endif %}>
+        <p class="muted" id="name-hint">Use 3–30 letters (a–z), numbers or underscores. Your @username is permanent. People use it to add you to plans and see it when you participate. Your email stays private.</p>
+      </div>
+    {% endif %}
+    {% if error %}<p class="error" role="alert" id="name-error">{{ error }}</p>{% endif %}
+    <button class="button">{{ 'Save changes' if account.username else 'Continue' }}</button>
     {% if saved %}<p role="status">Profile saved.</p>{% endif %}
   </form>
 </section>

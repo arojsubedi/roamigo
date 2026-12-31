@@ -16,6 +16,43 @@ if (account) {
 }
 
 function installSharing() {
+  const copyName = main.querySelector("[data-copy-username]");
+  if (copyName) {
+    copyName.hidden = false;
+    copyName.onclick = async () => {
+      const field = main.querySelector("#username");
+      const status = main.querySelector("#copy-status");
+      try {
+        await navigator.clipboard.writeText(field.value);
+        status.textContent = "Username copied.";
+      } catch {
+        field.select();
+        status.textContent = "Copy the selected username.";
+      }
+    };
+  }
+  const permissions = main.querySelector("[data-permissions]");
+  if (permissions) {
+    const member = permissions.elements.username;
+    member.onkeydown = event => {
+      if (event.key === "Enter" && !event.isComposing) {
+        event.preventDefault();
+        permissions.requestSubmit(permissions.querySelector('[value="add"]'));
+      }
+    };
+    permissions.oninput = () => {
+      const saved = Number(permissions.elements.previous.value);
+      const selected = Number(permissions.elements.questions.checked) + 2 * Number(permissions.elements.suggestions.checked);
+      const changed = saved !== selected;
+      permissions.toggleAttribute("data-dirty", changed || !!permissions.elements.username.value);
+      const current = permissions.querySelector("[data-current]");
+      if (current) current.hidden = changed;
+      const status = main.querySelector("#share-status");
+      if (status) status.textContent = changed ? "Save permissions before sharing." : "";
+      for (const button of main.querySelectorAll("[data-copy], [data-share]")) button.disabled = changed;
+    };
+    permissions.oninput();
+  }
   const shareURL = main.querySelector("#share-url");
   if (!shareURL) return;
   const feedback = document.querySelector("#share-status");
@@ -100,10 +137,12 @@ function localizeInstants(root) {
 localizeInstants(main);
 
 // Submission confirmations belong to this visit, not later reloads or tab checks.
-if (main.querySelector("article [role=status]")) {
+if (main.querySelector("article [role=status], [data-permissions] [role=status]")) {
   const url = new URL(location.href);
   url.searchParams.delete("asked");
   url.searchParams.delete("sent");
+  url.searchParams.delete("added");
+  url.searchParams.delete("removed");
   history.replaceState(history.state, "", url);
 }
 
@@ -119,6 +158,7 @@ function showResponse(doc) {
   document.title = doc.title;
   // Keep the surrounding page and its event listeners during form validation.
   main.replaceChildren(...doc.querySelector("main").childNodes);
+  installSharing();
   focusFeedback(true);
 }
 
@@ -189,9 +229,14 @@ async function refresh() {
       // The selected day may have changed while the background check was in flight.
       if (fresh.hasAttribute("data-itinerary")) showItineraryDay(fresh);
       const changed = view.hasAttribute("data-sharing")
-        ? view.dataset.sharing !== fresh.dataset.sharing
+        ? view.dataset.sharing !== fresh.dataset.sharing ||
+          view.querySelector("#people")?.textContent !== fresh.querySelector("#people")?.textContent
         : !view.isEqualNode(fresh);
       document.title = doc.title;
+      if (changed && view.querySelector("[data-dirty]")) {
+        status.textContent = "Sharing changed. Check the current settings before saving.";
+        return;
+      }
       if (changed) {
         const scroll = view.querySelector(".day-nav")?.scrollLeft;
         view.replaceWith(fresh);

@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 {% from 'plans/fields.html' import date_span %}
-{% block back_link %}{% if not reader %}{{ back('/plans', 'My plans') }}{% endif %}{% endblock %}
+{% block back_link %}{{ back('/plans', 'My plans') }}{% endblock %}
 {% block title %}{{ plan.title }}{% endblock %}
 
 {% set day_query = '?day=' ~ selected if selected else '' %}
@@ -33,7 +33,7 @@
     <p role="status" class="notice">Sent to the organizer</p>
   {% endif %}
   {% if reader and request.query_params.get('asked') == '1' %}
-    <p role="status" class="notice">Question sent privately. Check back here for the organizer’s answer.</p>
+    <p role="status" class="notice">Question posted. Everyone on this plan can see it.</p>
   {% endif %}
   <header class="page-head{% if reader %} reader-head{% endif %}">
     <div>
@@ -44,7 +44,7 @@
     </div>
     {% if not reader %}
       <div class="actions plan-actions">
-        <a class="button" data-keep-day href="/plans/{{ plan.id }}/items/new{% if selected or days|length == 1 %}?day={{ selected or days[0] }}{% endif %}">Add an item</a>
+        <a class="button" data-keep-day href="/plans/{{ plan.id }}/items/new{{ day_query }}">Add an item</a>
         {{ plan_tool('share', 'share', 'Share') }}
         {{ plan_tool('edit', 'edit', 'Edit plan') }}
         {% if pending or answers %}<a class="text-button" href="#questions">{{ 'New questions' if pending else 'Questions' }}</a>{% endif %}

@@ -20,6 +20,21 @@ def link(client: TestClient, path: str) -> str:
     return urlsplit(str(field["value"])).path
 
 
-def change(client: TestClient, plan: str, action: str) -> None:
+def change(client: TestClient, plan: str, action: str, **settings: str) -> None:
     path = plan + "/share"
-    assert client.post(path, data=form(client.get(path)) | {"action": action}).status_code == 303
+    assert (
+        client.post(path, data=form(client.get(path)) | {"action": action, **settings}).status_code
+        == 303
+    )
+
+
+def join(client: TestClient, url: str) -> str:
+    path = client.get(url).headers["location"]
+    assert path.startswith("/join/")
+    return client.post(path, data=form(client.get(path))).headers["location"]
+
+
+def username(client: TestClient) -> str:
+    field = BeautifulSoup(client.get("/profile").text, "html.parser").select_one("#username")
+    assert field
+    return str(field["value"])

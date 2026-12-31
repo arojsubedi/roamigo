@@ -242,3 +242,26 @@ def test_r14_concurrent_stops_recheck_after_stale_retry(client: TestClient) -> N
             retry = client.post(add, data=draft | form(response))
             assert retry.status_code == 422 and "Overlaps" in retry.text
     assert client.get(plan).text.count('class="item"') == 1
+
+
+def test_day_add_is_fixed_and_other_pickers_use_current_range(client: TestClient) -> None:
+    plan = submit(client, "/plans/new", **WEEKEND)
+    add = plan + "/items/new"
+    fixed = add + "?day=" + SAT
+    page = client.get(fixed)
+    assert "Saturday, April 10, 2027" in page.text and 'type="date"' not in page.text
+    assert client.get(add + "?day=2027-04-12").status_code == 404
+    assert submit(client, fixed, name="Meet", day=SUN) == plan + "?day=" + SAT
+    for path in (add, item_path(client, plan, "Meet")):
+        doc = BeautifulSoup(client.get(path).text, "html.parser")
+        picker = doc.select_one("input[type=date]")
+        assert picker and picker["min"] == SAT and picker["max"] == SUN
+        draft = form(client.get(path)) | {"name": "Bus", "day": "2027-04-12"}
+        assert client.post(path, data=draft).status_code == 422
+    sunday = add + "?day=" + SUN
+    draft = form(client.get(sunday)) | {"name": "Sunday draft"}
+    submit(client, plan + "/edit", title="Saturday only", start_date=SAT)
+    stale = client.post(sunday, data=draft)
+    assert stale.status_code == 409 and "Sunday draft" in stale.text
+    assert f'max="{SAT}"' in stale.text
+    assert "Sunday draft" not in client.get(plan).text

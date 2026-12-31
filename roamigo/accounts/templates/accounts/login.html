@@ -4,7 +4,7 @@
 <div class="welcome">
   <section>
     <h1>Where to<br>together?</h1>
-    <p>Bring everyone’s plans into one itinerary.</p>
+    <p>{% if request.state.session.data.get('invitation') %}Sign in to open the plan shared with you.{% else %}Bring everyone’s plans into one itinerary.{% endif %}</p>
   </section>
   <form class="stack" method="post" action="/login">
     {{ csrf_input(request) }}

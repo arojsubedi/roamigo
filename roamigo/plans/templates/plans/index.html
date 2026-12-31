@@ -5,7 +5,7 @@
 <section class="plans-home" data-refresh>
   <header class="page-head">
     <h1>My plans</h1>
-    {% if plans %}<a class="button" href="/plans/new">New plan</a>{% endif %}
+    {% if plans or shared %}<a class="button" href="/plans/new">New plan</a>{% endif %}
   </header>
   {% if plans %}
     <ul class="plan-list">
@@ -18,7 +18,17 @@
         </li>
       {% endfor %}
     </ul>
-  {% else %}
+  {% endif %}
+  {% if shared %}
+    <section class="questions">
+      <h2>Shared with me</h2>
+      <ul class="plan-list">
+        {% for plan in shared %}
+          <li><a class="row" href="/read/{{ plan.id }}"><span>{{ plan.title }}</span><span class="muted">{{ date_span(plan) }}</span></a></li>
+        {% endfor %}
+      </ul>
+    </section>
+  {% elif not plans %}
     <div class="first-plan">
       <section class="first-plan-intro" aria-labelledby="first-plan-title">
         <h2 id="first-plan-title">What are you planning?</h2>

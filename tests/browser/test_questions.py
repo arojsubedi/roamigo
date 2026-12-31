@@ -1,7 +1,12 @@
+from fastapi.testclient import TestClient
 from playwright.sync_api import Browser, Page, expect
 
+from .conftest import join_plan
 
-def test_r16_yellowstone_meeting_change(owner_page: Page, browser: Browser) -> None:
+
+def test_r16_yellowstone_meeting_change(
+    owner_page: Page, browser: Browser, base_url: str, guest: TestClient, other_client: TestClient
+) -> None:
     owner = owner_page
     owner.set_viewport_size({"width": 1366, "height": 900})
     owner.get_by_role("link", name="New plan").click()
@@ -36,14 +41,13 @@ def test_r16_yellowstone_meeting_change(owner_page: Page, browser: Browser) -> N
     owner.get_by_label("End time").fill("10:00")
     owner.get_by_role("button", name="Add item").click()
     owner.get_by_role("link", name="Share").click()
+    owner.get_by_role("checkbox", name="Ask questions").check()
     owner.get_by_role("button", name="Create link").click()
-    owner.get_by_role("button", name="Allow questions").click()
-    expect(owner.get_by_role("button", name="Close questions")).to_be_visible()
     link = owner.get_by_label("Plan link").input_value()
     owner.get_by_role("link", name="Back to plan").click()
     expect(owner.get_by_role("heading", name="Yellowstone")).to_be_visible()
     friend = browser.new_page(viewport={"width": 390, "height": 844})
-    friend.goto(link)
+    join_plan(friend, base_url, guest, link)
     expect(friend.get_by_role("link", name="Suggest")).to_have_count(0)
     friend.get_by_role("link", name="Ask a question").click()
     question = "My bus is late. Could we meet 15 minutes later?"
@@ -54,31 +58,30 @@ def test_r16_yellowstone_meeting_change(owner_page: Page, browser: Browser) -> N
     expect(friend.get_by_label("Your question")).to_have_value(question)
     friend.context.set_offline(False)
     friend.get_by_role("button", name="Send question").click()
-    expect(friend.get_by_text("Question sent privately", exact=False)).to_be_visible()
+    expect(friend.get_by_text("Question posted", exact=False)).to_be_visible()
     owner.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
     expect(owner.get_by_text(question)).to_be_visible()
     owner.get_by_role("link", name="Edit Meet for breakfast").click()
     owner.get_by_label("Start time").fill("09:15")
     owner.get_by_role("button", name="Save changes").click()
     owner.get_by_role("link", name="Answer", exact=True).click()
-    expect(owner.get_by_label("Public question")).to_have_value("")
-    owner.get_by_label("Public question").fill("Can we meet a little later?")
+    expect(owner.get_by_text("Asked by @jin", exact=False)).to_be_visible()
     owner.get_by_label("Your answer").fill(
         "Yes, breakfast starts at 09:15. We’ll still reach the geyser by 10:00."
     )
     owner.get_by_role("button", name="Publish answer").click()
     expect(owner.get_by_role("link", name="Manage answer")).to_be_visible()
     friend.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
-    expect(friend.get_by_role("heading", name="Can we meet a little later?")).to_be_visible()
+    expect(friend.get_by_role("heading", name=question)).to_be_visible()
     reader = browser.new_page(viewport={"width": 320, "height": 760}, timezone_id="America/Chicago")
-    reader.goto(link)
+    join_plan(reader, base_url, other_client, link)
     expect(reader.locator(".item").first).to_contain_text("09:15–10:00")
     expect(reader.get_by_text("Meet by the fireplace in the lobby.")).to_be_visible()
     expect(reader.get_by_role("heading", name="Old Faithful")).to_be_visible()
-    assert "My bus is late" not in reader.content()
+    assert "My bus is late" in reader.content() and "@maya" in reader.content()
     reader.get_by_role("link", name="Questions & answers").click()
     expect(reader.get_by_text("Yes, breakfast starts", exact=False)).to_be_in_viewport()
-    stamp = reader.locator("[data-instant]")
+    stamp = reader.locator("[data-instant]").last
     assert stamp.evaluate(
         "e => e.textContent === new Date(e.dateTime).toLocaleString(undefined, {dateStyle:'medium', timeStyle:'short'})"
     )
@@ -91,7 +94,9 @@ def test_r16_yellowstone_meeting_change(owner_page: Page, browser: Browser) -> N
     friend.close()
 
 
-def test_r15_teacher_controls_publication(owner_page: Page, browser: Browser) -> None:
+def test_r15_teacher_controls_publication(
+    owner_page: Page, browser: Browser, base_url: str, guest: TestClient
+) -> None:
     teacher = owner_page
     teacher.get_by_role("link", name="New plan").click()
     teacher.get_by_label("Title").fill("School trip")
@@ -100,27 +105,28 @@ def test_r15_teacher_controls_publication(owner_page: Page, browser: Browser) ->
     teacher.get_by_role("button", name="Create link").click()
     link = teacher.get_by_label("Plan link").input_value()
     student = browser.new_page(viewport={"width": 320, "height": 760})
-    student.goto(link)
+    join_plan(student, base_url, guest, link)
     expect(student.get_by_role("link", name="Ask a question")).to_have_count(0)
-    teacher.get_by_role("button", name="Allow questions").click()
-    expect(teacher.get_by_role("button", name="Close questions")).to_be_visible()
+    teacher.get_by_role("checkbox", name="Ask questions").check()
+    teacher.get_by_role("button", name="Save permissions").click()
+    expect(teacher.get_by_text("Questions only")).to_be_visible()
     student.reload()
     student.get_by_role("link", name="Ask a question").click()
     student.get_by_label("Your question").fill("I'm Alex. Where is the bus?")
     student.get_by_role("button", name="Send question").click()
-    expect(student.get_by_text("Question sent privately", exact=False)).to_be_visible()
+    expect(student.get_by_text("Question posted", exact=False)).to_be_visible()
     teacher.get_by_role("link", name="Back to plan").click()
     teacher.get_by_role("link", name="Answer", exact=True).click()
-    teacher.get_by_label("Public question").fill("Where is pickup?")
     teacher.get_by_label("Your answer").fill("Outside the library.")
     teacher.get_by_role("button", name="Publish answer").click()
     teacher.get_by_role("link", name="Share").click()
-    teacher.get_by_role("button", name="Close questions").click()
-    expect(teacher.get_by_role("button", name="Allow questions")).to_be_visible()
+    teacher.get_by_role("checkbox", name="Ask questions").uncheck()
+    teacher.get_by_role("button", name="Save permissions").click()
+    expect(teacher.get_by_text("View only")).to_be_visible()
     student.reload()
     expect(student.get_by_text("Outside the library.")).to_be_visible()
     expect(student.get_by_role("link", name="Ask a question")).to_have_count(0)
-    assert "Alex" not in student.content()
+    assert "Alex" in student.content() and "Asked by @jin" in student.content()
     teacher.get_by_role("link", name="Back to plan").click()
     teacher.get_by_role("link", name="Manage answer").click()
     teacher.get_by_role("button", name="Withdraw answer").click()
@@ -130,29 +136,30 @@ def test_r15_teacher_controls_publication(owner_page: Page, browser: Browser) ->
     student.close()
 
 
-def test_question_correction_without_scripts(owner_page: Page, browser: Browser) -> None:
+def test_question_correction_without_scripts(
+    owner_page: Page, browser: Browser, base_url: str, guest: TestClient
+) -> None:
     owner = owner_page
     owner.get_by_role("link", name="New plan").click()
     owner.get_by_label("Title").fill("School trip")
     owner.get_by_role("button", name="Create plan").click()
     owner.get_by_role("link", name="Share").click()
+    owner.get_by_role("checkbox", name="Ask questions").check()
     owner.get_by_role("button", name="Create link").click()
-    owner.get_by_role("button", name="Allow questions").click()
-    expect(owner.get_by_role("button", name="Close questions")).to_be_visible()
-    guest = browser.new_page(java_script_enabled=False)
-    guest.goto(owner.get_by_label("Plan link").input_value())
-    guest.get_by_role("link", name="Ask a question").click()
-    question = guest.get_by_label("Your question")
+    student = browser.new_page(java_script_enabled=False)
+    join_plan(student, base_url, guest, owner.get_by_label("Plan link").input_value())
+    student.get_by_role("link", name="Ask a question").click()
+    question = student.get_by_label("Your question")
     question.fill("Bus stop?")
     # Simulate a committed submission whose response never reached the form.
-    data = guest.locator("main form").evaluate("form => Object.fromEntries(new FormData(form))")
-    assert guest.request.post(guest.url, form=data, max_redirects=0).status == 303
+    data = student.locator("main form").evaluate("form => Object.fromEntries(new FormData(form))")
+    assert student.request.post(student.url, form=data, max_redirects=0).status == 303
     question.fill("Which gate?")
-    guest.get_by_role("button", name="Send question").click()
-    expect(guest.get_by_text("Which gate?")).to_be_visible()
-    expect(guest.get_by_text("Bus stop?")).to_have_count(0)
-    expect(guest.get_by_role("link", name="Open plan in new tab")).to_be_visible()
-    guest.close()
+    student.get_by_role("button", name="Send question").click()
+    expect(student.get_by_text("Which gate?")).to_be_visible()
+    expect(student.get_by_text("Bus stop?")).to_have_count(0)
+    expect(student.get_by_role("link", name="Open plan in new tab")).to_be_visible()
+    student.close()
     owner.get_by_role("link", name="Back to plan").click()
     expect(owner.get_by_text("Bus stop?")).to_have_count(1)
     expect(owner.get_by_text("Which gate?")).to_have_count(0)

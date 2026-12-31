@@ -2,7 +2,12 @@
 {{ field('name', 'Name', values.name, length=200, required=True) }}
 {% if plan.start_date or values.day or values.start_time or values.end_time or errors.get('end_time') or errors.get('day') or errors.get('start_time') %}
   <div class="time-context">
-    {{ field('day', 'Date', values.day, 'date') }}
+    {% if fixed_day %}
+      <p><time datetime="{{ fixed_day }}">{{ fixed_day.strftime('%A, %B') }} {{ fixed_day.day }}, {{ fixed_day.year }}</time></p>
+      <input type="hidden" name="day" value="{{ fixed_day }}">
+    {% else %}
+      {{ field('day', 'Date', values.day, 'date', minimum=plan.start_date, maximum=plan.end_date) }}
+    {% endif %}
     <div class="row clock-fields">
       {{ field('start_time', 'Start time', values.start_time, 'time') }}
       {{ field('end_time', 'End time (optional)', values.end_time, 'time') }}

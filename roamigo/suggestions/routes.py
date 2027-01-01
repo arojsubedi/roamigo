@@ -20,7 +20,7 @@ from roamigo.plans.service import (
     reserve_creation,
     save_item,
 )
-from roamigo.plans.views import recover_item
+from roamigo.plans.views import editor_schedule, recover_item
 from roamigo.sharing.access import reader_plan
 from roamigo.suggestions.models import Idea
 from roamigo.ui import recover_draft, render
@@ -211,6 +211,7 @@ def review_form(
         status_code=409 if conflict else 422 if errors else 200,
         plan=plan,
         idea=idea,
+        schedule=editor_schedule(db, plan, item),
         item=item,
         choices=choices,
         submission_id=values.get("submission_id") if values else uuid4(),

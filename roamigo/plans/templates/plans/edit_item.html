@@ -4,8 +4,10 @@
 {% block title %}{{ heading }}{% endblock %}
 {% block content %}
 <div class="narrow stack">
-  <p class="eyebrow">{{ plan.title }}</p>
-  <h1>{{ heading }}</h1>
+  <header>
+    <p class="eyebrow">{{ plan.title }}</p>
+    <h1>{{ heading }}</h1>
+  </header>
   {% include 'plans/item_conflict.html' %}
   <form class="stack" method="post" data-editor data-source="/plans/{{ plan.id }}" data-save>
     {{ csrf_input(request) }}

@@ -282,3 +282,99 @@ def test_corrected_draft_after_interrupted_save(owner_page: Page) -> None:
     expect(saved.get_by_text("South gate")).to_have_count(0)
     saved.close()
     expect(page.get_by_text("South gate")).to_be_visible()
+
+
+def test_r21_add_beside_saved_stops_and_check_times_before_save(
+    owner_page: Page, client: TestClient
+) -> None:
+    page = owner_page
+    saturday, sunday = "2027-04-10", "2027-04-11"
+    plan = client.post(
+        "/plans/new",
+        data=form(client.get("/plans/new"))
+        | {"title": "Yellowstone", "start_date": saturday, "end_date": sunday},
+    ).headers["location"]
+    add = plan + "/items/new"
+    for day, name in [(saturday, "Trailhead"), (sunday, "Train")]:
+        assert (
+            client.post(
+                add,
+                data=form(client.get(add))
+                | {"day": day, "name": name, "start_time": "09:00", "end_time": "10:00"},
+            ).status_code
+            == 303
+        )
+
+    page.set_viewport_size({"width": 320, "height": 760})
+    page.goto(plan)
+    page.get_by_role("link", name="Add another item for Saturday").click()
+    expect(page.get_by_role("heading", name="Saturday, April 10, 2027")).to_be_visible()
+    expect(page.get_by_text("Trailhead")).to_be_visible()
+    expect(page.get_by_text("Train")).to_have_count(0)
+    page.get_by_label("Name").fill("Picnic")
+    start = page.get_by_label("Start time")
+    end = page.get_by_label("End time")
+    error = page.locator("#clock-error")
+    end.fill("09:00")
+    expect(error).to_have_text("Add a start time first.")
+    start.fill("10:00")
+    expect(error).to_have_text("End time must be after start time.")
+    expect(start).to_be_focused()
+    for width in (1280, 320):
+        page.set_viewport_size({"width": width, "height": 760})
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        assert error.evaluate(
+            "node => node.clientHeight <= Math.ceil(parseFloat(getComputedStyle(node).lineHeight))"
+        )
+    end.fill("10:00")
+    expect(end).to_have_attribute("aria-invalid", "true")
+    page.get_by_role("button", name="Add item").click()
+    expect(end).to_be_focused()
+    expect(page.get_by_label("Name")).to_have_value("Picnic")
+    start.fill("09:30")
+    expect(error).to_contain_text("Overlaps “Trailhead”")
+    end.fill("11:00")
+    start.fill("10:00")
+    expect(error).to_be_empty()
+    page.get_by_role("button", name="Add item").click()
+    page.get_by_role("link", name="Edit Picnic").click()
+    expect(page.locator(".schedule-preview:visible")).to_contain_text("Trailhead")
+    expect(page.locator(".schedule-preview strong")).to_have_text(["Trailhead", "Train"])
+    picker = page.get_by_label("Date", exact=True)
+    picker.fill(sunday)
+    expect(page.get_by_text("Sunday", exact=True)).to_be_visible()
+    expect(page.get_by_text("Train", exact=True)).to_be_visible()
+    expect(page.get_by_text("Trailhead", exact=True)).to_be_hidden()
+    page.get_by_role("link", name="Cancel").click()
+    page.get_by_role("link", name="All days").click()
+    page.get_by_role("link", name="Add an item", exact=True).click()
+    picker.fill(saturday)
+    expect(page.locator(".schedule-preview:visible strong")).to_have_text(["Trailhead", "Picnic"])
+    picker.fill(sunday)
+    expect(page.locator(".schedule-preview:visible strong")).to_have_text(["Train"])
+
+
+def test_r21_no_script_time_validation_preserves_draft(
+    owner_page: Page, browser: Browser, base_url: str, client: TestClient
+) -> None:
+    plan = client.post(
+        "/plans/new",
+        data=form(client.get("/plans/new")) | {"title": "Hike", "start_date": "2027-04-10"},
+    ).headers["location"]
+    page = browser.new_page(
+        base_url=base_url,
+        storage_state=owner_page.context.storage_state(),
+        java_script_enabled=False,
+    )
+    page.goto(plan)
+    page.get_by_role("link", name="Add an item").click()
+    page.get_by_label("Name").fill("Walk")
+    page.get_by_label("Start time").fill("10:00")
+    page.get_by_label("End time").fill("09:00")
+    page.get_by_role("button", name="Add item").click()
+    expect(page.get_by_role("alert")).to_have_text("End time must be after start time.")
+    expect(page.get_by_label("Name")).to_have_value("Walk")
+    page.get_by_label("End time").fill("11:00")
+    page.get_by_role("button", name="Add item").click()
+    expect(page.get_by_role("heading", name="Walk")).to_be_visible()
+    page.close()

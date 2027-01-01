@@ -94,13 +94,18 @@ def test_invitations_require_consent_and_membership_survives_closure(
         "username": "missing_person",
         "questions": "on",
     }
-    assert client.post(path, data=invalid).status_code == 422
-    assert client.post(path, data=invalid | {"username": username(client)}).status_code == 422
+    missing = client.post(path, data=invalid)
+    assert missing.status_code == 422 and "couldn’t find that username" in missing.text
+    assert 'value="missing_person"' in missing.text and 'name="questions" checked' in missing.text
+    own = client.post(path, data=invalid | {"username": username(client)})
+    assert own.status_code == 422 and "You’re the organizer" in own.text
     add = invalid | {"username": handle.upper()}
     assert client.post(path, data=add).status_code == 303
     assert client.post(path, data=add).status_code == 303
     assert client.post(path, data=add | {"username": username(other_client)}).status_code == 409
     assert 'id="share-url"' not in client.get(path).text
+    duplicate = add | form(client.get(path))
+    assert "already have an invitation" in client.post(path, data=duplicate).text
     assert "School hike" in guest.get("/plans").text
     assert "School hike" not in other_client.get("/plans").text
     consent = plan.replace("/plans", "/join")
@@ -111,6 +116,7 @@ def test_invitations_require_consent_and_membership_survives_closure(
     data = form(guest.get(consent))
     assert guest.post(consent, data=data).headers["location"] == read
     assert guest.post(consent, data=data).headers["location"] == read
+    assert "already joined" in client.post(path, data=duplicate).text
     assert guest.get(read + "/ask").status_code == 200
     assert guest.get(read + "/suggest").status_code == 403
     assert (

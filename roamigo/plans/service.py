@@ -2,12 +2,20 @@ from hashlib import sha256
 from uuid import UUID
 
 from fastapi import HTTPException
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from .forms import ItemInput, PlanInput
-from .models import Creation, Item, Plan
+from .models import Creation, Item, Plan, PlanArchive
+
+
+def clear_archive(db: Session, account_id: int, plan_id: int) -> None:
+    db.execute(
+        delete(PlanArchive).where(
+            PlanArchive.account_id == account_id, PlanArchive.plan_id == plan_id
+        )
+    )
 
 
 def owned_plan(db: Session, owner_id: int, plan_id: int, *, lock: bool = False) -> Plan:
@@ -94,11 +102,11 @@ def affected_items(db: Session, plan: Plan, draft: PlanInput) -> list[Item]:
 def check_times(db: Session, plan: Plan, item: Item, draft: ItemInput) -> None:
     start, end = draft.start_time, draft.end_time
     if end and not start:
-        raise CalendarError("start_time", "Choose a start time before adding an end time.")
+        raise CalendarError("start_time", "Add a start time first.")
     if start is None:
         return
     if end and end <= start:
-        raise CalendarError("end_time", "Choose a later end time on the same day.")
+        raise CalendarError("end_time", "End time must be after start time.")
 
     # The caller holds the plan lock through commit, including on suggestion adoption.
     # Equal starts collide. Otherwise the earlier stop must extend past the later start.
@@ -111,7 +119,7 @@ def check_times(db: Session, plan: Plan, item: Item, draft: ItemInput) -> None:
     other = db.scalar(query.order_by(Item.start_time, Item.id).limit(1))
     if other:
         field = "end_time" if other.start_time and start < other.start_time else "start_time"
-        raise CalendarError(field, f"Overlaps “{other.name}” ({other.hours}). Choose another time.")
+        raise CalendarError(field, f"Overlaps “{other.name}” ({other.hours}).")
 
 
 def save_item(db: Session, plan: Plan, item: Item, draft: ItemInput) -> None:

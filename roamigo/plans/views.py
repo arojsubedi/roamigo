@@ -4,8 +4,8 @@ from typing import Any
 from urllib.parse import urlencode
 
 from fastapi import Request, Response
-from sqlalchemy import Row, select
-from sqlalchemy.orm import Session
+from sqlalchemy import Row, func, select
+from sqlalchemy.orm import Session, load_only
 
 from roamigo.accounts.models import Account
 from roamigo.ui import recover_draft, render
@@ -28,6 +28,51 @@ def selected_day(plan: Plan, day: str | None) -> date | None:
 def day_query(request: Request, plan: Plan) -> str:
     day = selected_day(plan, request.query_params.get("day"))
     return "?" + urlencode({"day": day.isoformat()}) if day else ""
+
+
+def plan_previews(db: Session, ids: list[int]) -> dict[int, list[Row[Any]]]:
+    """Fetch just the opening stops and total for each accessible plan."""
+    groups: dict[int, list[Row[Any]]] = defaultdict(list)
+    if not ids:
+        return groups
+    order = (Item.day.nulls_last(), Item.start_time.nulls_last(), Item.id)
+    ranked = (
+        select(
+            Item.plan_id,
+            Item.name,
+            Item.place,
+            Item.day,
+            Item.start_time,
+            func.count().over(partition_by=Item.plan_id).label("total"),
+            func.row_number().over(partition_by=Item.plan_id, order_by=order).label("position"),
+        )
+        .where(Item.plan_id.in_(ids))
+        .subquery()
+    )
+    for row in db.execute(
+        select(ranked).where(ranked.c.position <= 2).order_by(ranked.c.plan_id, ranked.c.position)
+    ):
+        groups[row.plan_id].append(row)
+    return groups
+
+
+def editor_schedule(
+    db: Session, plan: Plan, item: Item | None, day: date | None = None
+) -> dict[date | None, list[Item]]:
+    """Only the fields needed to compare stops. A fixed-day form needs one day."""
+    query = (
+        select(Item)
+        .options(load_only(Item.name, Item.day, Item.start_time, Item.end_time))
+        .where(Item.plan_id == plan.id)
+    )
+    if day:
+        query = query.where(Item.day == day)
+    if item:
+        query = query.where(Item.id != item.id)
+    groups: dict[date | None, list[Item]] = defaultdict(list)
+    for stop in db.scalars(query.order_by(Item.day, Item.start_time.nulls_last(), Item.id)):
+        groups[stop.day].append(stop)
+    return groups
 
 
 def render_plan(

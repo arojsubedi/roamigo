@@ -1,9 +1,11 @@
+from typing import Annotated, Literal
 from uuid import uuid4
 
-from fastapi import APIRouter, HTTPException, Request, Response
+from fastapi import APIRouter, Form, HTTPException, Request, Response
 from fastapi.responses import RedirectResponse
 from pydantic import ValidationError
 from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert
 
 from roamigo.accounts.auth import Owner
 from roamigo.db import DB
@@ -13,18 +15,26 @@ from roamigo.suggestions.routes import owner_ideas
 from roamigo.ui import recover_draft, render
 
 from .forms import FormData, ItemInput, PlanInput, field_errors
-from .models import Item, Plan
+from .models import Item, Plan, PlanArchive
 from .service import (
     CalendarError,
     ChangedSubmission,
     add_item,
     affected_items,
+    clear_archive,
     find_item,
     owned_plan,
     reserve_creation,
     save_item,
 )
-from .views import day_query, recover_item, render_plan, selected_day
+from .views import (
+    day_query,
+    editor_schedule,
+    plan_previews,
+    recover_item,
+    render_plan,
+    selected_day,
+)
 
 router = APIRouter(prefix="/plans")
 IDEAS = {"weekend": "Weekend away", "dinner": "Dinner with friends", "day-trip": "Day trip"}
@@ -45,7 +55,43 @@ def my_plans(request: Request, db: DB, owner: Owner) -> Response:
     )
     shared = db.scalars(memberships.where(Membership.status == "joined")).all()
     invitations = db.scalars(memberships.where(Membership.status == "invited")).all()
-    return render(request, "plans/index.html", plans=plans, shared=shared, invitations=invitations)
+    archived_ids = set(
+        db.scalars(select(PlanArchive.plan_id).where(PlanArchive.account_id == owner.id))
+    )
+    available = [*plans, *shared]
+    return render(
+        request,
+        "plans/index.html",
+        plans=[plan for plan in plans if plan.id not in archived_ids],
+        shared=[plan for plan in shared if plan.id not in archived_ids],
+        invitations=invitations,
+        archived=[plan for plan in available if plan.id in archived_ids],
+        account_id=owner.id,
+        previews=plan_previews(db, [plan.id for plan in available if plan.id not in archived_ids]),
+    )
+
+
+@router.post("/{plan_id}/archive")
+def archive(
+    plan_id: int, owner: Owner, db: DB, action: Annotated[Literal["archive", "restore"], Form()]
+) -> Response:
+    plan = db.get(Plan, plan_id, with_for_update=True)
+    if not plan:
+        raise HTTPException(404)
+    if plan.owner_id != owner.id:
+        membership = db.get(Membership, (owner.id, plan.id))
+        if not membership or membership.status != "joined":
+            raise HTTPException(404)
+    if action == "archive":
+        db.execute(
+            insert(PlanArchive)
+            .values(account_id=owner.id, plan_id=plan.id)
+            .on_conflict_do_nothing()
+        )
+    else:
+        clear_archive(db, owner.id, plan.id)
+    db.commit()
+    return RedirectResponse("/plans", 303)
 
 
 @router.get("/new")
@@ -183,6 +229,7 @@ def item_form(
             request,
             "plans/edit_item.html",
             fixed_day=fixed_day,
+            schedule=editor_schedule(db, plan, item, fixed_day),
             day_query=day_query(request, plan),
             status_code=409 if stale else 422 if errors else 200,
             submission_id=values.get("submission_id") or uuid4(),

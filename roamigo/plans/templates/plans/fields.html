@@ -1,4 +1,4 @@
-{% macro field(name, label, value='', type='text', length=None, required=False, hint='', minimum=None, maximum=None) -%}
+{% macro field(name, label, value='', type='text', length=None, required=False, hint='', minimum=None, maximum=None, error_id=None) -%}
   <div class="field">
     <label for="{{ name }}">{{ label }}</label>
     {% if hint %}<span class="muted" id="{{ name }}-hint">{{ hint }}</span>{% endif %}
@@ -9,7 +9,9 @@
         {% if length %}maxlength="{{ length }}"{% endif %}
         {% if required %}required{% endif %}
         {% if errors.get(name) %}aria-invalid="true"{% endif %}
-        {% if hint or errors.get(name) %}
+        {% if error_id %}
+          aria-describedby="{{ error_id }}"
+        {% elif hint or errors.get(name) %}
           aria-describedby="{% if hint %}{{ name }}-hint {% endif %}{% if errors.get(name) %}{{ name }}-error{% endif %}"
         {% endif %}
     {%- endset %}
@@ -19,7 +21,7 @@
       {% if type == 'time' and value and value is not string %}{% set value = value.strftime('%H:%M') %}{% endif %}
       <input {{ common }} type="{{ type }}" value="{{ value or '' }}">
     {% endif %}
-    {% if errors.get(name) %}
+    {% if errors.get(name) and not error_id %}
       <p class="error" role="alert" id="{{ name }}-error">{{ errors[name] }}</p>
     {% endif %}
   </div>

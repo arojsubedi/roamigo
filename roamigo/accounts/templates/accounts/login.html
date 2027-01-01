@@ -4,7 +4,7 @@
 <div class="welcome">
   <section>
     <h1>Where to<br>together?</h1>
-    <p>{% if request.state.session.data.get('invitation') %}Sign in to open the plan shared with you.{% else %}Bring everyone’s plans into one itinerary.{% endif %}</p>
+    <p>{% if request.state.session.data.get('invitation') %}Sign in to see your invitation and decide whether to join.{% else %}Make a plan, invite your people and work out the details together.{% endif %}</p>
   </section>
   <form class="stack" method="post" action="/login">
     {{ csrf_input(request) }}
@@ -16,9 +16,9 @@
       {% if error %}<p id="email-error" class="error" role="alert">{{ error }}</p>{% endif %}
       <p id="hint" class="muted">
         {% if inbox %}
-          In this local setup, your code goes to <a href="{{ inbox }}" target="_blank" rel="noopener">Mailpit</a> instead of your email inbox.
+          You’re running Roamigo locally. Look for your code in <a href="{{ inbox }}" target="_blank" rel="noopener">Mailpit</a> instead of your inbox.
         {% else %}
-          We’ll send you a one-time code. Use the same email to recover your plans on any device.
+          We’ll email you a one-time code. No password needed.
         {% endif %}
       </p>
     </div>

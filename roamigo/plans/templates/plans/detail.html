@@ -84,6 +84,11 @@
               <p class="eyebrow">Time open</p>
               {{ entries(flexible) }}
             {% endif %}
+            {% if not reader %}
+              <a class="text-button day-add" href="/plans/{{ plan.id }}/items/new?day={{ day }}">
+                <span aria-hidden="true">+</span> Add another item<span class="sr-only"> for {{ day.strftime('%A, %B') }} {{ day.day }}</span>
+              </a>
+            {% endif %}
           {% elif not reader and days|length > 1 %}
             <a href="/plans/{{ plan.id }}/items/new?day={{ day }}" data-overview-only{% if selected %} hidden{% endif %}>Add an item<span class="sr-only"> for {{ day }}</span></a>
             <p class="muted" data-day-only{% if not selected %} hidden{% endif %}>Nothing scheduled yet</p>
@@ -97,6 +102,9 @@
         <section id="unscheduled">
           <h2>Unscheduled</h2>
           {{ entries(agenda[None]) }}
+          {% if not reader and not days %}
+            <a class="text-button day-add" href="/plans/{{ plan.id }}/items/new"><span aria-hidden="true">+</span> Add another item</a>
+          {% endif %}
         </section>
       {% elif not days %}
         <p class="muted">{{ 'Nothing scheduled yet' if reader else 'Start with an item. You can add dates later.' }}</p>

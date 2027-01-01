@@ -129,6 +129,29 @@ window.addEventListener("popstate", () => {
   if (itinerary) showItineraryDay(itinerary);
 });
 
+// The inclusive end date is a calendar day, regardless of the server's timezone.
+function groupPastPlans(root, current) {
+  const past = root.querySelector("[data-past]");
+  if (!past) return;
+  const now = new Date();
+  const today = [now.getFullYear(), String(now.getMonth() + 1).padStart(2, "0"),
+    String(now.getDate()).padStart(2, "0")].join("-");
+  for (const row of root.querySelectorAll(".current-plans [data-ends]")) {
+    if (row.dataset.ends < today) past.querySelector("ul").append(row);
+  }
+  past.hidden = !past.querySelector("li");
+  const shared = root.querySelector(".shared-plans");
+  if (shared) shared.hidden = !shared.querySelector("li");
+  root.querySelector("[data-no-active]").hidden = !!root.querySelector(".current-plans li, .questions li");
+  if (current) {
+    for (const selector of ["[data-past]", "[data-archived]"]) {
+      if (current.querySelector(selector)?.open) root.querySelector(selector)?.setAttribute("open", "");
+    }
+  }
+}
+
+groupPastPlans(main);
+
 function localizeInstants(root) {
   if (!window.Intl?.DateTimeFormat) return;
   for (const node of root.querySelectorAll("time[data-instant]")) {
@@ -162,6 +185,7 @@ function showResponse(doc) {
   // Keep the surrounding page and its event listeners during form validation.
   main.replaceChildren(...doc.querySelector("main").childNodes);
   installSharing();
+  showWeekday();
   focusFeedback(true);
 }
 
@@ -231,6 +255,7 @@ async function refresh() {
       if (!fresh) throw Error();
       // The selected day may have changed while the background check was in flight.
       if (fresh.hasAttribute("data-itinerary")) showItineraryDay(fresh);
+      groupPastPlans(fresh, view);
       const changed = view.hasAttribute("data-sharing")
         ? view.dataset.sharing !== fresh.dataset.sharing ||
           view.querySelector("#people")?.textContent !== fresh.querySelector("#people")?.textContent
@@ -271,11 +296,79 @@ window.addEventListener("pageshow", event => {
 });
 window.addEventListener("online", refresh);
 
+function showWeekday() {
+  const label = main.querySelector("[data-weekday]");
+  if (!label) return;
+  // A date input exposes midnight UTC. Read the same calendar day everywhere.
+  const date = main.querySelector("#day").valueAsDate;
+  label.textContent = date?.toLocaleDateString("en-US", {weekday: "long", timeZone: "UTC"}) || "";
+}
+
+showWeekday();
+
+// Compare clock fields as HH:MM, without time zone conversion.
+function checkSchedule(form) {
+  const day = form.elements.day?.value || "";
+  let schedule;
+  for (const group of form.querySelectorAll("[data-schedule]")) {
+    group.hidden = group.dataset.schedule !== day;
+    if (!group.hidden) schedule = group;
+  }
+  const start = form.elements.start_time;
+  const end = form.elements.end_time;
+  if (!start || !end) return;
+  const feedback = form.querySelector("#clock-error");
+  let invalid;
+  let message = "";
+  const clearing = !day && form.querySelector("[data-clear-times]");
+  if (!clearing && end.value && !start.value) {
+    invalid = start;
+    message = "Add a start time first.";
+  } else if (!clearing && end.value && end.value <= start.value) {
+    invalid = end;
+    message = "End time must be after start time.";
+  } else if (!clearing && !day && start.value) {
+    invalid = start;
+    message = "Choose a date before adding a time.";
+  }
+  // An overlap is advisory until the server checks the latest schedule under lock.
+  if (!message && day && start.value && schedule) {
+    for (const row of schedule.querySelectorAll("[data-start]")) {
+      const {start: from, end: until} = row.dataset;
+      if (!from) continue;
+      if (from === start.value || (from < start.value && start.value < until) ||
+          (from > start.value && from < end.value)) {
+        message = `Overlaps “${row.querySelector("strong").textContent}” (${row.querySelector("span").textContent}).`;
+        break;
+      }
+    }
+  }
+  for (const input of [start, end]) {
+    if (input === invalid) input.setAttribute("aria-invalid", "true");
+    else input.removeAttribute("aria-invalid");
+  }
+  feedback.removeAttribute("role");
+  if (feedback.textContent !== message) feedback.textContent = message;
+  return invalid;
+}
+
+main.addEventListener("input", event => {
+  if (event.target.matches('input[name="day"], input[type="time"]')) {
+    if (event.target.name === 'day') showWeekday();
+    checkSchedule(event.target.form);
+  }
+});
+
 main.addEventListener("submit", async event => {
   const form = event.target;
   if (!form.matches("[data-save]")) return;
   event.preventDefault();
   if (saving) return;
+  const invalid = form.querySelector(".clock-fields") && checkSchedule(form);
+  if (invalid) {
+    invalid.focus();
+    return;
+  }
   saving = true;
   const status = main.querySelector("#status");
   status.textContent = "Saving…";

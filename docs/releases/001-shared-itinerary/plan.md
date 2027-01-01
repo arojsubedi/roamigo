@@ -15,6 +15,7 @@ Each increment must run independently of later steps. The [specification](spec.m
 | 5. Questions | Attributed participant questions and organizer answers attached to the plan | R15–R16. Check stale answers, withdrawal and link closure. |
 | 6. Suggested changes | Let the owner apply a private idea to a scheduled or unscheduled item | R17–R18. Check retries, stale drafts, authorization and concurrent review. |
 | 7. Recover corrected drafts | Preserve a correction when a retry conflicts with a committed submission | Extend R7, R9, R12, R15 and R17–R18 with lost responses before and after commit, changed retries, private corrections, revoked access and no-script submissions. |
+| 8. Plan overview and editing | Personal archive, schedule previews, day-specific entry points and inline feedback | R21–R23. Check short and long schedules, keyboard and touch, no-script validation, time boundaries and loss of membership. |
 
 ## Code organization
 
@@ -48,6 +49,10 @@ Compose pages in routes. Pass only authorized fields to templates. Keep simple r
 1. For creates and link management, uniquely scope a submission ID to actor or grant, operation and target. Store the outcome with the write. After authorization and before revision or generation comparison, replay a committed retry for identical input. Reject changed input under the same ID. Return a safe receipt or redirect to current state without reissuing credentials.
 2. For new itinerary changes, compare the submitted revision with the locked plan. Return authorized comparison data on conflict. Advance the revision and edit timestamp only for plan or item changes.
 3. Use foreign keys and database constraints. Delete dependent records with their plan. Verify concurrent operations using separate database connections.
+
+**My plans.** Load bounded previews only for owned and joined plans. Store manual archive choices by account and plan. Derive past dates in the browser without changing stored dates. Keep every plan reachable without scripting.
+
+**Item editor.** Reuse the plan’s ordering for a compact schedule. Filter the preview locally on date changes. Check time order in the browser and keep the locked server check authoritative for overlaps and concurrent changes.
 
 **Calendar.** Store inclusive dates, local item dates, clock times and stable creation order. Normalize one date to equal endpoints. Store system timestamps in UTC. Clear dates and both times on stranded items within the confirmed range change. Under the plan lock, check the day's other timed items for conflicts on create, edit and adoption. Exclude only the edited item.
 

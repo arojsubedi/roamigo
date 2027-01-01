@@ -10,7 +10,7 @@ from roamigo.accounts.auth import Owner, limit, normalize_username
 from roamigo.accounts.models import Account
 from roamigo.db import DB
 from roamigo.plans.models import Plan
-from roamigo.plans.service import owned_plan
+from roamigo.plans.service import clear_archive, owned_plan
 from roamigo.plans.views import day_query, render_plan
 from roamigo.questions.views import shared_questions
 from roamigo.sharing.access import exchange, link, reader_plan
@@ -106,11 +106,7 @@ def change(
         raise HTTPException(409, "Sharing changed. Reopen sharing to check the current settings.")
 
     if action == "invite":
-        target = db.scalar(
-            select(Account.id)
-            .where(Account.username == username, Account.id != owner.id)
-            .with_for_update()
-        )
+        target = db.scalar(select(Account.id).where(Account.username == username).with_for_update())
         if not target:
             return manage(
                 request,
@@ -118,13 +114,25 @@ def change(
                 plan,
                 share,
                 change,
-                "Check the username. Enter someone else’s exact @username.",
+                "We couldn’t find that username. Check the spelling or send an invitation link.",
+            )
+        if target == owner.id:
+            return manage(
+                request,
+                db,
+                plan,
+                share,
+                change,
+                "You’re the organizer. Enter someone else’s username.",
             )
         membership = db.get(Membership, (target, plan.id))
         if membership and membership.status != "removed":
-            return manage(
-                request, db, plan, share, change, "This person is already invited or on the plan."
+            message = (
+                "They’ve already joined. You’ll find them under People."
+                if membership.status == "joined"
+                else "They already have an invitation. They can accept it in My plans."
             )
+            return manage(request, db, plan, share, change, message)
         if membership:
             membership.status = "invited"
             membership.token = uuid4()
@@ -166,6 +174,7 @@ def remove(request: Request, plan_id: int, token: UUID, owner: Owner, db: DB) ->
     )
     if not member:
         raise HTTPException(404)
+    clear_archive(db, member.account_id, plan.id)
     member.status = "removed"
     db.commit()
     return RedirectResponse(f"/plans/{plan.id}/share{day_query(request, plan)}", 303)
@@ -197,6 +206,7 @@ def leave(request: Request, plan_id: int, db: DB, token: Annotated[UUID, Form()]
     member = db.get_one(Membership, (request.state.account.id, plan.id))
     if member.token != token:
         raise HTTPException(409)
+    clear_archive(db, member.account_id, plan.id)
     db.delete(member)
     db.commit()
     return RedirectResponse("/plans", 303)

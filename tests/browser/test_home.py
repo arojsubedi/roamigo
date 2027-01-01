@@ -1,4 +1,7 @@
+from fastapi.testclient import TestClient
 from playwright.sync_api import Browser, Page, expect
+
+from tests.helpers import form
 
 
 def test_r13_empty_home_starter_is_editable_and_private(owner_page: Page) -> None:
@@ -115,3 +118,50 @@ def test_header_stays_in_place_across_plan_navigation(owner_page: Page) -> None:
         page.get_by_role("main").get_by_role("link", name="My plans").click()
         page.wait_for_url(home)
         assert header_positions() == baseline
+
+
+def test_r22_past_and_archived_plans(owner_page: Page, client: TestClient) -> None:
+    page = owner_page
+    page.clock.set_fixed_time("2027-04-11T12:00:00")
+    for title, day in [
+        ("Past hike", "2027-04-10"),
+        ("Today’s picnic", "2027-04-11"),
+        ("Ideas", ""),
+    ]:
+        path = client.post(
+            "/plans/new", data=form(client.get("/plans/new")) | {"title": title, "start_date": day}
+        ).headers["location"]
+    add = path + "/items/new"
+    assert (
+        client.post(
+            add, data=form(client.get(add)) | {"name": "Bike ride", "place": "Park"}
+        ).status_code
+        == 303
+    )
+    page.reload()
+    past = page.get_by_role("link", name="Past hike")
+    today = page.get_by_role("link", name="Today’s picnic")
+    idea = page.get_by_role("link", name="Ideas")
+    expect(past).to_be_hidden()
+    expect(today).to_be_visible()
+    expect(idea).to_contain_text("Bike ride")
+    expect(idea).to_contain_text("Park")
+    page.get_by_text("Past plans", exact=True).click()
+    expect(past).to_be_visible()
+    page.locator("li").filter(has=idea).get_by_role("button", name="Archive for me").click()
+    expect(page.get_by_text("Archived plans (1)")).to_be_visible()
+    page.reload()
+    expect(idea).to_be_hidden()
+    expect(today).to_be_visible()
+    page.get_by_text("Archived plans (1)").click()
+    expect(idea).to_be_visible()
+    page.get_by_role("button", name="Restore").click()
+    expect(idea).to_contain_text("Bike ride")
+    expect(page.get_by_text("Archived plans (1)")).to_have_count(0)
+    page.clock.set_fixed_time("2027-04-12T00:01:00")
+    page.reload()
+    expect(today).to_be_hidden()
+    expect(idea).to_be_visible()
+    page.get_by_text("Past plans", exact=True).click()
+    expect(today).to_be_visible()
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")

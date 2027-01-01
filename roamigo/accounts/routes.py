@@ -70,7 +70,10 @@ def login(request: Request, db: DB, email: Annotated[str, Form()] = "") -> Respo
     response = auth_post(request, "otp", email=email)
     if not response.is_success:
         return sign_in_form(
-            request, "accounts/login.html", email, "Check the address and try again."
+            request,
+            "accounts/login.html",
+            email,
+            "We couldn’t send a code. Check your email address and try again.",
         )
     request.state.session.data["pending_email"] = email
     db.commit()
@@ -93,7 +96,10 @@ def verify(request: Request, db: DB, code: Annotated[str, Form()] = "") -> Respo
     result = auth_post(request, "verify", email=email, token=code.strip(), type="email")
     if not result.is_success:
         return sign_in_form(
-            request, "accounts/code.html", email, "Check the code or request a new one."
+            request,
+            "accounts/code.html",
+            email,
+            "That code didn’t work. Check the latest code or request a new one.",
         )
     try:
         identity = Identity.model_validate(result.json()["user"])

@@ -6,9 +6,9 @@ from sqlalchemy import event, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from tests.helpers import form
+from tests.helpers import change, form, join, link, removal, username
 
-from .models import Item, Plan
+from .models import Item, Plan, PlanArchive
 
 SAT = "2027-04-10"
 SUN = "2027-04-11"
@@ -27,9 +27,9 @@ def submit(client: TestClient, path: str, **values: str) -> str:
 
 def item_path(client: TestClient, path: str, name: str) -> str:
     page = BeautifulSoup(client.get(path + "?day=all").text, "html.parser")
-    for link in page.select(".item a"):
-        if link.get("aria-label") == f"Edit {name}":
-            return str(link["href"])
+    for anchor in page.select(".item a"):
+        if anchor.get("aria-label") == f"Edit {name}":
+            return str(anchor["href"])
     raise AssertionError(name)
 
 
@@ -265,3 +265,67 @@ def test_day_add_is_fixed_and_other_pickers_use_current_range(client: TestClient
     assert stale.status_code == 409 and "Sunday draft" in stale.text
     assert f'max="{SAT}"' in stale.text
     assert "Sunday draft" not in client.get(plan).text
+
+
+def test_r22_previews_and_personal_archive(
+    client: TestClient, guest: TestClient, db: Session
+) -> None:
+    plan = submit(client, "/plans/new", **WEEKEND)
+    add = plan + "/items/new"
+    submit(client, add, name="Campfire", day=SUN)
+    submit(client, add, name="Lunch", day=SAT, start_time="12:00")
+    submit(
+        client,
+        add,
+        name="Hike",
+        day=SAT,
+        start_time="09:00",
+        place="West gate",
+        details="Pack water",
+    )
+    home = client.get("/plans")
+    assert home.text.index("Hike") < home.text.index("Lunch")
+    assert "West gate" in home.text and "3 items" in home.text
+    assert "Campfire" not in home.text and "Pack water" not in home.text
+
+    change(client, plan, "invite", username=username(guest))
+    consent = plan.replace("/plans", "/join")
+    path = plan + "/archive"
+    forged = form(guest.get(consent)) | {"action": "archive"}
+    assert guest.post(path, data=forged).status_code == 404
+    assert "Hike" not in guest.get("/plans").text
+    read = guest.post(consent, data=form(guest.get(consent))).headers["location"]
+    assert "Hike" in guest.get("/plans").text
+    revision = form(client.get(add))["revision"]
+    body = form(home, path) | {"action": "archive"}
+    for _ in range(2):
+        assert client.post(path, data=body).status_code == 303
+    assert "Hike" not in client.get("/plans").text
+    assert "Hike" in guest.get("/plans").text
+    assert "Hike" in guest.get(read).text
+    assert client.post(path, data=body | {"action": "restore"}).status_code == 303
+    assert "Hike" in client.get("/plans").text
+    assert revision == form(client.get(add))["revision"]
+
+    personal = form(guest.get("/plans"), path) | {"action": "archive"}
+    assert guest.post(path, data=personal).status_code == 303
+    assert "Hike" not in guest.get("/plans").text
+    assert "Hike" in client.get("/plans").text
+    leave = read + "/leave"
+    assert guest.post(leave, data=form(guest.get(read + "/people"), leave)).status_code == 303
+    assert guest.post(path, data=personal).status_code == 404
+    change(client, plan, "issue")
+    assert join(guest, link(client, plan + "/share")) == read
+    assert "Hike" in guest.get("/plans").text
+    assert guest.post(path, data=personal).status_code == 303
+    remove, data = removal(client, plan)
+    assert client.post(remove, data=data).status_code == 303
+    assert guest.post(path, data=personal | {"action": "restore"}).status_code == 404
+    assert "Weekend by the lake" not in guest.get("/plans").text
+    ident = int(plan.split("/")[-1])
+    archives = select(PlanArchive).where(PlanArchive.plan_id == ident)
+    assert db.scalar(archives) is None
+    assert client.post(path, data=body).status_code == 303
+    assert db.scalar(archives) is not None
+    submit(client, plan + "/delete")
+    assert db.scalar(archives) is None

@@ -16,6 +16,7 @@ Each increment must run independently of later steps. The [specification](spec.m
 | 6. Suggested changes | Let the owner apply a private idea to a scheduled or unscheduled item | R17–R18. Check retries, stale drafts, authorization and concurrent review. |
 | 7. Recover corrected drafts | Preserve a correction when a retry conflicts with a committed submission | Extend R7, R9, R12, R15 and R17–R18 with lost responses before and after commit, changed retries, private corrections, revoked access and no-script submissions. |
 | 8. Plan overview and editing | Personal archive, schedule previews, day-specific entry points and inline feedback | R21–R23. Check short and long schedules, keyboard and touch, no-script validation, time boundaries and loss of membership. |
+| 9. Scheduling and appearance | Reuse the ordered agenda for timeline and repeat entry. Apply Daybook colors through the shared page template. | R24–R26. Verify retry, gaps, mobile layout, reader permissions, focus and contrast in both themes. |
 
 ## Code organization
 

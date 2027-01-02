@@ -11,18 +11,27 @@
 
 {% macro entries(rows) %}
   {% for item in rows %}
+    {% if loop.previtem is defined and item.start_time %}
+      {% set gap = interval(loop.previtem.end_time, item.start_time) %}
+      {% if gap %}
+        <div class="time-gap">
+          <span>{{ loop.previtem.end_time.strftime('%H:%M') }}–{{ item.start_time.strftime('%H:%M') }}</span>
+          <strong>{{ gap }} open</strong>
+        </div>
+      {% endif %}
+    {% endif %}
     <div class="item">
       {% if item.start_time %}
         <span class="time"><time>{{ item.start_time.strftime('%H:%M') }}</time>{% if item.end_time %}<span class="range-end">–<time>{{ item.end_time.strftime('%H:%M') }}</time></span>{% endif %}</span>
       {% endif %}
       <div class="item-body">
-        <h3>{{ item.name }}</h3>
+        <h3>{% if reader %}{{ item.name }}{% else %}
+            <a class="edit-stop" data-keep-day href="/plans/{{ plan.id }}/items/{{ item.id }}/edit{{ day_query }}" aria-label="Edit {{ item.name }}">{{ item.name }}{{ icon('edit') }}</a>
+          {% endif %}</h3>
+        {% if item.start_time %}<span class="stop-duration">{{ interval(item.start_time, item.end_time) or 'End time open' }}</span>{% endif %}
         {% if item.place %}<p>{{ item.place }}</p>{% endif %}
         {% if item.details %}<p class="notes">{{ item.details }}</p>{% endif %}
       </div>
-      {% if not reader %}
-        {{ plan_tool('items/' ~ item.id ~ '/edit', 'edit', 'Edit ' ~ item.name) }}
-      {% endif %}
     </div>
   {% endfor %}
 {% endmacro %}
@@ -61,6 +70,11 @@
     {% endif %}
   </header>
 
+  {% if has_times %}
+    <div class="view-tools">
+      <button class="timeline-switch" type="button" data-timeline aria-pressed="false" hidden>{{ icon('timeline') }} Timeline</button>
+    </div>
+  {% endif %}
   {% if days|length > 1 %}
     <nav class="day-nav" aria-label="Itinerary days">
       <a href="?day=all" data-day-filter="all" {% if not selected %}aria-current="page"{% endif %}>All days</a>
@@ -86,7 +100,7 @@
             {% endif %}
             {% if not reader %}
               <a class="text-button day-add" href="/plans/{{ plan.id }}/items/new?day={{ day }}">
-                <span aria-hidden="true">+</span> Add another item<span class="sr-only"> for {{ day.strftime('%A, %B') }} {{ day.day }}</span>
+                {{ icon('plus') }} Add another item<span class="sr-only"> for {{ day.strftime('%A, %B') }} {{ day.day }}</span>
               </a>
             {% endif %}
           {% elif not reader and days|length > 1 %}
@@ -103,7 +117,7 @@
           <h2>Unscheduled</h2>
           {{ entries(agenda[None]) }}
           {% if not reader and not days %}
-            <a class="text-button day-add" href="/plans/{{ plan.id }}/items/new"><span aria-hidden="true">+</span> Add another item</a>
+            <a class="text-button day-add" href="/plans/{{ plan.id }}/items/new">{{ icon('plus') }} Add another item</a>
           {% endif %}
         </section>
       {% elif not days %}

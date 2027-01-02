@@ -3,21 +3,26 @@
 {% block back_link %}{{ back('/plans/' ~ plan.id ~ day_query) }}{% endblock %}
 {% block title %}{{ heading }}{% endblock %}
 {% block content %}
-<div class="narrow stack">
+<div class="item-editor stack">
   <header>
     <p class="eyebrow">{{ plan.title }}</p>
     <h1>{{ heading }}</h1>
   </header>
   {% include 'plans/item_conflict.html' %}
-  <form class="stack" method="post" data-editor data-source="/plans/{{ plan.id }}" data-save>
+  <form class="editor-layout" method="post" data-editor data-source="/plans/{{ plan.id }}" data-save>
     {{ csrf_input(request) }}
     <input type="hidden" name="revision" value="{{ plan.revision }}">
     {% if not item %}<input type="hidden" name="submission_id" value="{{ submission_id }}">{% endif %}
-    {% include 'plans/item_fields.html' %}
-    <div class="actions">
-      <button class="button">{{ 'Reapply changes' if conflict else 'Save changes' if item else 'Add item' }}</button>
-      <a href="/plans/{{ plan.id }}{{ day_query }}">{{ 'Discard draft' if conflict else 'Cancel' }}</a>
+    <div class="stack">
+      {% if request.method == 'GET' and request.query_params.get('added') == '1' %}<p class="saved-item" role="status">Item added. Ready for the next one.</p>{% endif %}
+      {% include 'plans/item_fields.html' %}
+      <div class="actions">
+        <button class="button">{{ 'Reapply changes' if conflict else 'Save changes' if item else 'Add item' }}</button>
+        {% if not item and not conflict %}<button class="button secondary" name="after_save" value="another">Save and add another</button>{% endif %}
+        <a href="/plans/{{ plan.id }}{{ day_query }}">{{ 'Discard draft' if conflict else 'Cancel' }}</a>
+      </div>
     </div>
+    {% include 'plans/schedule.html' %}
   </form>
   {% if item %}<a href="/plans/{{ plan.id }}/items/{{ item.id }}/delete">Remove item</a>{% endif %}
 </div>

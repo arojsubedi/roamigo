@@ -294,8 +294,12 @@ def test_r22_previews_and_personal_archive(
     forged = form(guest.get(consent)) | {"action": "archive"}
     assert guest.post(path, data=forged).status_code == 404
     assert "Hike" not in guest.get("/plans").text
+    assert "1 person" in client.get("/plans").text
     read = guest.post(consent, data=form(guest.get(consent))).headers["location"]
     assert "Hike" in guest.get("/plans").text
+    for account in [client, guest]:
+        summary = account.get("/plans").text
+        assert "2 days" in summary and "2 people" in summary
     revision = form(client.get(add))["revision"]
     body = form(home, path) | {"action": "archive"}
     for _ in range(2):
@@ -329,3 +333,62 @@ def test_r22_previews_and_personal_archive(
     assert db.scalar(archives) is not None
     submit(client, plan + "/delete")
     assert db.scalar(archives) is None
+
+
+def test_r24_repeat_entry_retry_and_conflict(client: TestClient) -> None:
+    plan = submit(client, "/plans/new", **WEEKEND)
+    add = plan + "/items/new"
+    draft = form(client.get(add)) | {
+        "after_save": "another",
+        "name": "Lunch",
+        "day": SAT,
+        "start_time": "12:00",
+        "end_time": "13:15",
+    }
+    saved = client.post(add, data=draft)
+    assert saved.status_code == 303
+    again = saved.headers["location"]
+    assert client.post(add, data=draft).headers["location"] == again
+    assert client.get(plan).text.count('class="item"') == 1
+    page = client.get(again)
+    assert "Lunch" in page.text and "1 hr 15 min" in page.text
+    fresh = form(page)
+    assert fresh["day"] == SAT and fresh["submission_id"] != draft["submission_id"]
+    assert fresh["revision"] != draft["revision"]
+    collision = fresh | {"name": "Hike", "start_time": "13:00", "after_save": "another"}
+    rejected = client.post(again, data=collision)
+    assert rejected.status_code == 422 and "Overlaps" in rejected.text
+    assert "Hike" in rejected.text and "Hike" not in client.get(plan).text
+    submit(client, add, day=SUN, name="Museum")
+    stale = client.post(again, data=collision | {"start_time": "13:15"})
+    assert stale.status_code == 409 and "Hike" in stale.text
+    assert "Hike" not in client.get(plan).text
+
+
+def test_r25_gap_boundaries_and_order(client: TestClient, guest: TestClient) -> None:
+    plan = submit(client, "/plans/new", **WEEKEND)
+    for name, day, start, end in [
+        ("Brunch", SAT, "10:00", "11:00"),
+        ("Flexible", SAT, "", ""),
+        ("Dinner", SAT, "18:00", "19:00"),
+        ("Morning", SAT, "08:00", "10:00"),
+        ("Train", SUN, "08:00", "09:00"),
+        ("Meet", SAT, "12:05", ""),
+    ]:
+        submit(client, plan + "/items/new", name=name, day=day, start_time=start, end_time=end)
+    change(client, plan, "issue")
+    read = join(guest, link(client, plan + "/share"))
+    page = BeautifulSoup(guest.get(read).text, "html.parser")
+    assert [node.get_text(strip=True) for node in page.select(".item h3")] == [
+        "Morning",
+        "Brunch",
+        "Meet",
+        "Dinner",
+        "Flexible",
+        "Train",
+    ]
+    assert [node.get_text(strip=True) for node in page.select(".time-gap strong")] == [
+        "1 hr 5 min open"
+    ]
+    assert not page.select(".edit-stop, .day-add")
+    assert "End time open" in page.get_text()

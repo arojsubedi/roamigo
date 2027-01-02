@@ -40,6 +40,16 @@ class Plan(Base):
         self.updated_at = datetime.now(UTC)
 
 
+def interval(start: time | None, end: time | None) -> str:
+    """Display only a known, positive same-day interval."""
+    if start is None or end is None or end <= start:
+        return ""
+    hours, minutes = divmod((end.hour - start.hour) * 60 + end.minute - start.minute, 60)
+    return " ".join(
+        filter(None, [f"{hours} hr" if hours else "", f"{minutes} min" if minutes else ""])
+    )
+
+
 class Item(Base):
     __tablename__ = "items"
     __table_args__ = (
@@ -58,6 +68,10 @@ class Item(Base):
     day: Mapped[date | None]
     start_time: Mapped[time | None]
     end_time: Mapped[time | None]
+
+    @property
+    def duration(self) -> str:
+        return interval(self.start_time, self.end_time)
 
     @property
     def hours(self) -> str:

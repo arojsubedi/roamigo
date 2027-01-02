@@ -11,7 +11,9 @@ from roamigo.accounts.models import Account
 from roamigo.ui import recover_draft, render
 
 from .forms import PlanInput
-from .models import Item, Plan
+from .models import Item, Plan, interval
+
+AGENDA_ORDER = (Item.day.nulls_last(), Item.start_time.nulls_last(), Item.id)
 
 
 def selected_day(plan: Plan, day: str | None) -> date | None:
@@ -35,7 +37,6 @@ def plan_previews(db: Session, ids: list[int]) -> dict[int, list[Row[Any]]]:
     groups: dict[int, list[Row[Any]]] = defaultdict(list)
     if not ids:
         return groups
-    order = (Item.day.nulls_last(), Item.start_time.nulls_last(), Item.id)
     ranked = (
         select(
             Item.plan_id,
@@ -44,7 +45,9 @@ def plan_previews(db: Session, ids: list[int]) -> dict[int, list[Row[Any]]]:
             Item.day,
             Item.start_time,
             func.count().over(partition_by=Item.plan_id).label("total"),
-            func.row_number().over(partition_by=Item.plan_id, order_by=order).label("position"),
+            func.row_number()
+            .over(partition_by=Item.plan_id, order_by=AGENDA_ORDER)
+            .label("position"),
         )
         .where(Item.plan_id.in_(ids))
         .subquery()
@@ -70,7 +73,7 @@ def editor_schedule(
     if item:
         query = query.where(Item.id != item.id)
     groups: dict[date | None, list[Item]] = defaultdict(list)
-    for stop in db.scalars(query.order_by(Item.day, Item.start_time.nulls_last(), Item.id)):
+    for stop in db.scalars(query.order_by(*AGENDA_ORDER)):
         groups[stop.day].append(stop)
     return groups
 
@@ -91,7 +94,7 @@ def render_plan(
             Item.id, Item.name, Item.place, Item.details, Item.day, Item.start_time, Item.end_time
         )
         .where(Item.plan_id == plan.id)
-        .order_by(Item.day.nulls_last(), Item.start_time.nulls_last(), Item.id)
+        .order_by(*AGENDA_ORDER)
     ):
         agenda[item.day].append(item)
 
@@ -106,6 +109,8 @@ def render_plan(
         days=days,
         selected=selected,
         agenda=agenda,
+        interval=interval,
+        has_times=any(item.start_time for rows in agenda.values() for item in rows),
         items_by_id={item.id: item for rows in agenda.values() for item in rows}
         if not reader
         else {},

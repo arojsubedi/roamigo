@@ -43,6 +43,8 @@ Define these roles once in the application theme. Components consume semantic to
 
 Use white for fields and overlays, `#897B6A` for control boundaries and `#DCD2C4` for decorative dividers. Pair selected fill `#F9F0E3` with a checked state. Use a 3 px focus ring with a 3 px light gap.
 
+In dark mode use charcoal paper, warm ivory text and a lighter terracotta accent. Use dark text on the accent and raised surfaces for fields. Keep the same hierarchy and focus indicators in both modes. Use the semantic colors in `daybook.css` for all components.
+
 ## Layout and controls
 
 - Use a 4 px grid. Allow 4–8 px within a label group, 12–16 px within a row, 24 px between groups and 32–40 px between sections. Use 16, 24 and 32 px page gutters on phones, tablets and desktops.

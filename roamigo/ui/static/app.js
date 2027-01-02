@@ -2,6 +2,15 @@ const main = document.querySelector("main");
 
 const account = document.querySelector(".account");
 if (account) {
+  const appearance = account.querySelector("[data-appearance]");
+  appearance.hidden = false;
+  appearance.onclick = () => {
+    const mode = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+    const secure = location.protocol === "https:" ? "; Secure" : "";
+    document.cookie = `appearance=${mode}; Path=/; Max-Age=31536000; SameSite=Lax${secure}`;
+    document.documentElement.dataset.theme = mode;
+    appearance.setAttribute("aria-checked", String(mode === "dark"));
+  };
   function closeOutside(event) {
     if (account.open && !account.contains(event.target)) account.open = false;
   }
@@ -14,6 +23,22 @@ if (account) {
     }
   });
 }
+
+function closePlanOptions(event) {
+  for (const details of main.querySelectorAll(".plan-options[open]")) {
+    if (event.key === "Escape") {
+      details.open = false;
+      details.querySelector("summary").focus();
+    } else if (!details.contains(event.target)) {
+      details.open = false;
+    }
+  }
+}
+document.addEventListener("click", closePlanOptions);
+document.addEventListener("focusin", closePlanOptions);
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape") closePlanOptions(event);
+});
 
 function installSharing() {
   const copyName = main.querySelector("[data-copy-username]");
@@ -85,6 +110,17 @@ function installSharing() {
 
 installSharing();
 
+function showTimeline(itinerary, enabled) {
+  const control = itinerary.querySelector("[data-timeline]");
+  if (!control) return;
+  control.hidden = false;
+  control.setAttribute("aria-pressed", String(enabled));
+  itinerary.classList.toggle("timeline", enabled);
+}
+
+const itineraryView = main.querySelector("[data-itinerary]");
+if (itineraryView) showTimeline(itineraryView, false);
+
 function showItineraryDay(itinerary) {
   const filters = [...itinerary.querySelectorAll("[data-day-filter]")];
   if (!filters.length) return;
@@ -116,6 +152,11 @@ function showItineraryDay(itinerary) {
 }
 
 main.addEventListener("click", event => {
+  const control = event.target.closest("[data-timeline]");
+  if (control) {
+    showTimeline(control.closest("[data-itinerary]"), control.getAttribute("aria-pressed") !== "true");
+    return;
+  }
   const link = event.target.closest("a[data-day-filter]");
   if (!link || event.defaultPrevented || event.button !== 0 ||
       event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -162,6 +203,15 @@ function localizeInstants(root) {
 }
 
 localizeInstants(main);
+
+function continueAdding() {
+  if (!main.querySelector(".saved-item")) return;
+  const url = new URL(location.href);
+  url.searchParams.delete("added");
+  history.replaceState(history.state, "", url);
+  main.querySelector("#name").focus();
+}
+continueAdding();
 
 // Submission confirmations belong to this visit, not later reloads or tab checks.
 if (main.querySelector("article [role=status], [data-permissions] [role=status]")) {
@@ -254,7 +304,10 @@ async function refresh() {
       const fresh = doc.querySelector("[data-refresh]");
       if (!fresh) throw Error();
       // The selected day may have changed while the background check was in flight.
-      if (fresh.hasAttribute("data-itinerary")) showItineraryDay(fresh);
+      if (fresh.hasAttribute("data-itinerary")) {
+        showItineraryDay(fresh);
+        showTimeline(fresh, view.classList.contains("timeline"));
+      }
       groupPastPlans(fresh, view);
       const changed = view.hasAttribute("data-sharing")
         ? view.dataset.sharing !== fresh.dataset.sharing ||
@@ -342,7 +395,7 @@ function checkSchedule(form) {
     message = "Add a start time first.";
   } else if (!clearing && end.value && end.value <= start.value) {
     invalid = end;
-    message = "End time must be after start time.";
+    message = "Choose a later end time.";
   } else if (!clearing && !day && start.value) {
     invalid = start;
     message = "Choose a date before adding a time.";
@@ -392,6 +445,15 @@ main.addEventListener("submit", async event => {
       return;
     }
     if (response.redirected) {
+      if (event.submitter?.value === "another" && new URL(response.url).searchParams.has("added")) {
+        const doc = await parse(response);
+        if (doc.querySelector(".saved-item")) {
+          history.replaceState(history.state, "", response.url);
+          showResponse(doc);
+          continueAdding();
+          return;
+        }
+      }
       location.assign(response.url);
       return;
     }

@@ -1,6 +1,6 @@
 {% from 'navigation.html' import back, icon %}
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="{{ 'dark' if dark_mode else 'light' }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -24,6 +24,9 @@
           <a href="/profile"{% if request.url.path == '/profile' %} aria-current="page"{% endif %}>
             {{ icon('account') }} Profile
           </a>
+          <button type="button" role="switch" data-appearance aria-checked="{{ 'true' if dark_mode else 'false' }}" hidden>
+            {{ icon('moon') }} Dark mode <span aria-hidden="true"></span>
+          </button>
           <form method="post" action="/logout">
             {{ csrf_input(request) }}
             <button>{{ icon('logout') }} Sign out</button>

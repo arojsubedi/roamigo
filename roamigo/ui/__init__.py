@@ -17,6 +17,7 @@ templates.env.globals["csrf_input"] = csrf_input
 
 
 def render(request: Request, name: str, status_code: int = 200, **context: Any) -> Response:
+    context["dark_mode"] = request.cookies.get("appearance") == "dark"
     context["signed_in"] = getattr(request.state, "signed_in", False)
     return templates.TemplateResponse(request, name, context, status_code=status_code)
 

@@ -1,10 +1,9 @@
 {% from 'plans/fields.html' import field with context %}
-{% set chosen = fixed_day or values.day or '' %}
 {% set dated = plan.start_date or values.day or values.start_time or values.end_time or errors.day or errors.start_time or errors.end_time %}
 {% if fixed_day %}
   <input type="hidden" name="day" value="{{ fixed_day }}">
 {% endif %}
-{% if fixed_day or dated or schedule %}
+{% if fixed_day or dated %}
   <div class="schedule-context">
     {% if fixed_day %}
       <h2><time datetime="{{ fixed_day }}">{{ fixed_day.strftime('%A, %B') }} {{ fixed_day.day }}, {{ fixed_day.year }}</time></h2>
@@ -14,19 +13,6 @@
         <span data-weekday aria-live="polite"></span>
       </div>
     {% endif %}
-    {% for date, stops in schedule.items() %}
-      <section class="schedule-preview" data-schedule="{{ date or '' }}"{% if (date or '')|string != chosen|string %} hidden{% endif %}>
-        {% if date and not fixed_day %}<noscript>{{ date.strftime('%A, %B') }} {{ date.day }}</noscript>{% endif %}
-        <h3>{{ 'Already planned' if date or not dated else 'Unscheduled' }}</h3>
-        <ul{% if stops|length > 3 %} tabindex="0" aria-label="Scheduled items"{% endif %}>
-          {% for stop in stops %}
-            <li data-start="{{ stop.start_time.strftime('%H:%M') if stop.start_time else '' }}" data-end="{{ stop.end_time.strftime('%H:%M') if stop.end_time else '' }}">
-              <span>{{ stop.hours or 'Time open' }}</span><strong>{{ stop.name }}</strong>
-            </li>
-          {% endfor %}
-        </ul>
-      </section>
-    {% endfor %}
   </div>
 {% endif %}
 {{ field('name', 'Name', values.name, length=200, required=True) }}

@@ -4,7 +4,7 @@ from uuid import uuid4
 from fastapi import APIRouter, Form, HTTPException, Request, Response
 from fastapi.responses import RedirectResponse
 from pydantic import ValidationError
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 
 from roamigo.accounts.auth import Owner
@@ -59,6 +59,12 @@ def my_plans(request: Request, db: DB, owner: Owner) -> Response:
         db.scalars(select(PlanArchive.plan_id).where(PlanArchive.account_id == owner.id))
     )
     available = [*plans, *shared]
+    visible = [plan.id for plan in available if plan.id not in archived_ids]
+    joined = db.execute(
+        select(Membership.plan_id, func.count())
+        .where(Membership.plan_id.in_(visible), Membership.status == "joined")
+        .group_by(Membership.plan_id)
+    )
     return render(
         request,
         "plans/index.html",
@@ -67,7 +73,8 @@ def my_plans(request: Request, db: DB, owner: Owner) -> Response:
         invitations=invitations,
         archived=[plan for plan in available if plan.id in archived_ids],
         account_id=owner.id,
-        previews=plan_previews(db, [plan.id for plan in available if plan.id not in archived_ids]),
+        previews=plan_previews(db, visible),
+        group_sizes={plan_id: count + 1 for plan_id, count in joined},
     )
 
 
@@ -249,7 +256,11 @@ def item_form(
     except ValidationError as exc:
         return editor(field_errors(exc))
 
+    destination = f"/plans/{plan.id}?day={draft.day or 'all'}"
     if item is None:
+        if values.get("after_save") == "another" and (not draft.day or plan.in_range(draft.day)):
+            query = f"&day={draft.day}" if draft.day else ""
+            destination = f"/plans/{plan.id}/items/new?added=1{query}"
         try:
             _, replay = reserve_creation(
                 db, plan.owner_id, values.get("submission_id", ""), draft, plan
@@ -257,7 +268,7 @@ def item_form(
         except ChangedSubmission:
             return recover_item(request, plan, values)
         if replay:
-            return RedirectResponse(f"/plans/{plan.id}?day={draft.day or 'all'}", 303)
+            return RedirectResponse(destination, 303)
     if stale:
         return editor()
     try:
@@ -267,7 +278,6 @@ def item_form(
             save_item(db, plan, item, draft)
     except CalendarError as exc:
         return editor({exc.field: str(exc)})
-    destination = f"/plans/{plan.id}?day={draft.day or 'all'}"
     db.commit()
     return RedirectResponse(destination, 303)
 

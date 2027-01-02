@@ -11,6 +11,7 @@
     {% include 'plans/item_conflict.html' %}
     {% if errors.form %}<p class="error" role="alert">{{ errors.form }}</p>{% endif %}
     {% include 'plans/item_fields.html' %}
+    {% include 'plans/schedule.html' %}
     <div class="actions">
       <button class="button">{{ 'Update item' if item else 'Add to plan' }}</button>
       <a href="/plans/{{ plan.id }}?day=all">Cancel</a>

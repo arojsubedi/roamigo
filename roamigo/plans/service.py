@@ -106,7 +106,7 @@ def check_times(db: Session, plan: Plan, item: Item, draft: ItemInput) -> None:
     if start is None:
         return
     if end and end <= start:
-        raise CalendarError("end_time", "End time must be after start time.")
+        raise CalendarError("end_time", "Choose a later end time.")
 
     # The caller holds the plan lock through commit, including on suggestion adoption.
     # Equal starts collide. Otherwise the earlier stop must extend past the later start.

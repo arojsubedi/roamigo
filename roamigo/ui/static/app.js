@@ -185,7 +185,7 @@ function showResponse(doc) {
   // Keep the surrounding page and its event listeners during form validation.
   main.replaceChildren(...doc.querySelector("main").childNodes);
   installSharing();
-  showWeekday();
+  installSchedule();
   focusFeedback(true);
 }
 
@@ -296,15 +296,32 @@ window.addEventListener("pageshow", event => {
 });
 window.addEventListener("online", refresh);
 
-function showWeekday() {
-  const label = main.querySelector("[data-weekday]");
-  if (!label) return;
-  // A date input exposes midnight UTC. Read the same calendar day everywhere.
-  const date = main.querySelector("#day").valueAsDate;
-  label.textContent = date?.toLocaleDateString("en-US", {weekday: "long", timeZone: "UTC"}) || "";
+function installSchedule() {
+  const form = main.querySelector(".clock-fields")?.closest("form");
+  if (!form) return;
+  const update = () => {
+    showWeekday(form);
+    checkSchedule(form);
+  };
+  for (const input of form.querySelectorAll('input[name="day"], input[type="time"]')) {
+    input.addEventListener("input", update);
+    input.addEventListener("change", update);
+  }
+  // Input may already have happened while the deferred script was loading.
+  if (form.querySelector("#clock-error").textContent) showWeekday(form);
+  else update();
 }
 
-showWeekday();
+function showWeekday(form) {
+  const label = form.querySelector("[data-weekday]");
+  if (!label) return;
+  // A date input exposes midnight UTC. Read the same calendar day everywhere.
+  const date = form.querySelector("#day").valueAsDate;
+  const weekday = date?.toLocaleDateString("en-US", {weekday: "long", timeZone: "UTC"}) || "";
+  if (label.textContent !== weekday) label.textContent = weekday;
+}
+
+installSchedule();
 
 // Compare clock fields as HH:MM, without time zone conversion.
 function checkSchedule(form) {
@@ -314,9 +331,8 @@ function checkSchedule(form) {
     group.hidden = group.dataset.schedule !== day;
     if (!group.hidden) schedule = group;
   }
-  const start = form.elements.start_time;
-  const end = form.elements.end_time;
-  if (!start || !end) return;
+  const start = form.querySelector("#start_time");
+  const end = form.querySelector("#end_time");
   const feedback = form.querySelector("#clock-error");
   let invalid;
   let message = "";
@@ -351,13 +367,6 @@ function checkSchedule(form) {
   if (feedback.textContent !== message) feedback.textContent = message;
   return invalid;
 }
-
-main.addEventListener("input", event => {
-  if (event.target.matches('input[name="day"], input[type="time"]')) {
-    if (event.target.name === 'day') showWeekday();
-    checkSchedule(event.target.form);
-  }
-});
 
 main.addEventListener("submit", async event => {
   const form = event.target;

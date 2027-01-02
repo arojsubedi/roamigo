@@ -316,6 +316,7 @@ def test_r21_add_beside_saved_stops_and_check_times_before_save(
     end = page.get_by_label("End time")
     error = page.locator("#clock-error")
     end.fill("09:00")
+    assert not page.page_errors()
     expect(error).to_have_text("Add a start time first.")
     start.fill("10:00")
     expect(error).to_have_text("End time must be after start time.")
@@ -378,3 +379,18 @@ def test_r21_no_script_time_validation_preserves_draft(
     page.get_by_role("button", name="Add item").click()
     expect(page.get_by_role("heading", name="Walk")).to_be_visible()
     page.close()
+
+
+def test_r21_time_entered_before_script_load(owner_page: Page, client: TestClient) -> None:
+    plan = client.post(
+        "/plans/new",
+        data=form(client.get("/plans/new")) | {"title": "Walk", "start_date": "2027-04-10"},
+    ).headers["location"]
+    held: list[Route] = []
+    owner_page.route("**/static/app.js", lambda route: held.append(route))
+    owner_page.goto(plan + "/items/new?day=2027-04-10", wait_until="commit")
+    owner_page.get_by_label("End time").fill("09:00")
+    held[0].continue_()
+    expect(owner_page.locator("#clock-error")).to_have_text("Add a start time first.")
+    owner_page.get_by_label("Start time").fill("08:00")
+    expect(owner_page.locator("#clock-error")).to_be_empty()

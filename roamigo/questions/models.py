@@ -1,26 +1,29 @@
 from datetime import UTC, datetime
 from uuid import UUID
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, UniqueConstraint
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, UniqueConstraint, select
+from sqlalchemy.orm import Mapped, column_property, mapped_column
 
+from roamigo.accounts.models import Account
 from roamigo.db import Base
 
 
 class Question(Base):
     __tablename__ = "questions"
     __table_args__ = (
-        UniqueConstraint("plan_id", "generation", "submission_id"),
+        UniqueConstraint("plan_id", "submission_id"),
         CheckConstraint(
-            "(topic IS NULL AND answer IS NULL AND answered_at IS NULL) OR "
-            "(topic IS NOT NULL AND answer IS NOT NULL AND answered_at IS NOT NULL)",
+            "(answer IS NULL) = (answered_at IS NULL)",
             name="complete_answer",
         ),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     plan_id: Mapped[int] = mapped_column(ForeignKey("plans.id", ondelete="CASCADE"))
-    generation: Mapped[int]
+    author_id: Mapped[int | None] = mapped_column(ForeignKey("accounts.id"))
+    asker = column_property(
+        select(Account.full_name).where(Account.id == author_id).scalar_subquery()
+    )
     submission_id: Mapped[UUID]
     message: Mapped[str]
     submitted_at: Mapped[datetime] = mapped_column(
@@ -29,4 +32,5 @@ class Question(Base):
     topic: Mapped[str | None]
     answer: Mapped[str | None]
     answered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    archived: Mapped[bool] = mapped_column(default=False, server_default="false")
     closed: Mapped[bool] = mapped_column(default=False)

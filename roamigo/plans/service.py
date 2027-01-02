@@ -2,12 +2,20 @@ from hashlib import sha256
 from uuid import UUID
 
 from fastapi import HTTPException
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from .forms import ItemInput, PlanInput
-from .models import Creation, Item, Plan
+from .models import Creation, Item, Plan, PlanArchive
+
+
+def clear_archive(db: Session, account_id: int, plan_id: int) -> None:
+    db.execute(
+        delete(PlanArchive).where(
+            PlanArchive.account_id == account_id, PlanArchive.plan_id == plan_id
+        )
+    )
 
 
 def owned_plan(db: Session, owner_id: int, plan_id: int, *, lock: bool = False) -> Plan:
@@ -20,6 +28,11 @@ def owned_plan(db: Session, owner_id: int, plan_id: int, *, lock: bool = False) 
 
 def find_item(db: Session, plan: Plan, item_id: int) -> Item | None:
     return db.scalar(select(Item).where(Item.plan_id == plan.id, Item.id == item_id))
+
+
+class ChangedSubmission(Exception):
+    def __init__(self, plan_id: int):
+        self.plan_id = plan_id
 
 
 def reserve_creation(
@@ -60,8 +73,10 @@ def reserve_creation(
     if receipt:
         return receipt, False
     prior = db.get(Creation, (owner_id, operation, submission_id))
-    if prior is None or prior.plan_id is None or prior.digest != digest:
+    if prior is None or prior.plan_id is None:
         raise HTTPException(409, "This form was already used. Open a new form to make changes.")
+    if prior.digest != digest:
+        raise ChangedSubmission(prior.plan_id)
     return prior, True
 
 
@@ -86,25 +101,26 @@ def affected_items(db: Session, plan: Plan, draft: PlanInput) -> list[Item]:
 
 def check_times(db: Session, plan: Plan, item: Item, draft: ItemInput) -> None:
     start, end = draft.start_time, draft.end_time
-    if end and not start:
-        raise CalendarError("start_time", "Choose a start time before adding an end time.")
-    if start is None:
+    if draft.day is None:
         return
-    if end and end <= start:
-        raise CalendarError("end_time", "Choose a later end time on the same day.")
+    if start is None:
+        raise CalendarError("start_time", "Add a start time first.")
+    if end is None:
+        raise CalendarError("end_time", "Add an end time.")
+    if end <= start:
+        raise CalendarError("end_time", "Choose a later end time.")
 
     # The caller holds the plan lock through commit, including on suggestion adoption.
     # Equal starts collide. Otherwise the earlier stop must extend past the later start.
     overlap = (Item.start_time == start) | ((Item.start_time < start) & (Item.end_time > start))
-    if end:
-        overlap |= (Item.start_time > start) & (Item.start_time < end)
+    overlap |= (Item.start_time > start) & (Item.start_time < end)
     query = select(Item).where(Item.plan_id == plan.id, Item.day == draft.day, overlap)
     if item.id is not None:
         query = query.where(Item.id != item.id)
     other = db.scalar(query.order_by(Item.start_time, Item.id).limit(1))
     if other:
         field = "end_time" if other.start_time and start < other.start_time else "start_time"
-        raise CalendarError(field, f"Overlaps “{other.name}” ({other.hours}). Choose another time.")
+        raise CalendarError(field, f"Overlaps “{other.name}” ({other.hours}).")
 
 
 def save_item(db: Session, plan: Plan, item: Item, draft: ItemInput) -> None:

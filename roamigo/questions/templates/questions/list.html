@@ -7,33 +7,39 @@
   {% for entry in pending %}
     {% set url = '/plans/' ~ plan.id ~ '/questions/' ~ entry.id %}
     <div class="question">
-      <p class="muted">Private · {{ instant(entry.submitted_at) }}</p>
+      <p class="muted">Asked by {{ entry.asker or "Participant" }} · {{ instant(entry.submitted_at) }}</p>
       <p class="notes">{{ entry.message }}</p>
-      <form method="post" action="{{ url }}" class="actions" data-save>
+      <form method="post" data-keep-day action="{{ url }}{{ day_query }}" class="actions" data-save>
         {{ csrf_input(request) }}
-        <a href="{{ url }}">Answer</a>
+        <a data-keep-day href="{{ url }}{{ day_query }}">Answer</a>
         <button class="text-button" name="action" value="dismiss">Dismiss</button>
       </form>
     </div>
   {% endfor %}
   {% for entry in answers %}
     <div class="question">
-      <h3>{{ entry.topic }}</h3>
-      <p class="notes">{{ entry.answer }}</p>
-      <p class="muted">Organizer · {{ instant(entry.answered_at) }}</p>
+      <p class="muted">Asked by {{ entry.asker or "Participant" }} · {{ instant(entry.submitted_at) }}</p>
+      <h3 class="notes">{{ entry.message }}</h3>
+      {% if entry.answer %}
+        <p class="notes">{{ entry.answer }}</p>
+        <p class="muted">{{ organizer or "Organizer" }} · Organizer · {{ instant(entry.answered_at) }}</p>
+      {% else %}
+        <p class="muted">Awaiting an answer</p>
+      {% endif %}
       {% if not reader %}<a class="text-button" href="/plans/{{ plan.id }}/questions/{{ entry.id }}">Manage answer</a>{% endif %}
     </div>
   {% endfor %}
   {% if questions_enabled %}
-    <a class="text-button" href="/read/{{ plan.id }}/ask">Ask a question</a>
+    <a class="text-button" data-keep-day href="/read/{{ plan.id }}/ask{{ day_query }}">Ask a question</a>
   {% endif %}
   {% if previous %}
     <details>
-      <summary>Previous links · Only you</summary>
+      <summary>Archived questions · Only you</summary>
       {% for entry in previous %}
         <div class="question">
+          {% if entry.asker %}<p class="muted">Asked by {{ entry.asker or "Participant" }}</p>{% endif %}
           <p class="notes">{{ entry.message }}</p>
-          {% if entry.answer %}<h3>{{ entry.topic }}</h3><p class="notes">{{ entry.answer }}</p>{% endif %}
+          {% if entry.topic %}<h3>{{ entry.topic }}</h3>{% endif %}{% if entry.answer %}<p class="notes">{{ entry.answer }}</p>{% endif %}
         </div>
       {% endfor %}
     </details>

@@ -53,11 +53,11 @@ def db(app: FastAPI) -> Iterator[Session]:
 
 
 @pytest.fixture
-def guest(app: FastAPI) -> TestClient:
+def anonymous(app: FastAPI) -> TestClient:
     return TestClient(app, follow_redirects=False, client=(str(uuid4()), 50000))
 
 
-def signed_in(app: FastAPI) -> TestClient:
+def signed_in(app: FastAPI, prefix: str, *, complete: bool = True) -> TestClient:
     client = TestClient(app, follow_redirects=False, client=(str(uuid4()), 50000))
     email = f"{uuid4()}@example.com"
     subject = str(uuid4())
@@ -85,14 +85,25 @@ def signed_in(app: FastAPI) -> TestClient:
             )
         finally:
             app.state.auth = original
+    if complete:
+        data = form(client.get("/profile")) | {
+            "username": prefix + uuid4().hex[:12],
+            "full_name": prefix.title() + " Lee",
+        }
+        assert client.post("/profile", data=data).headers["location"] == "/plans"
     return client
 
 
 @pytest.fixture
+def guest(app: FastAPI) -> TestClient:
+    return signed_in(app, "jin")
+
+
+@pytest.fixture
 def client(app: FastAPI) -> TestClient:
-    return signed_in(app)
+    return signed_in(app, "maya")
 
 
 @pytest.fixture
 def other_client(app: FastAPI) -> TestClient:
-    return signed_in(app)
+    return signed_in(app, "sam")

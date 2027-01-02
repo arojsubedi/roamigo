@@ -21,7 +21,6 @@ def field_errors(exc: ValidationError) -> dict[str, str]:
             message = {
                 "title": "Enter a title.",
                 "message": "Enter a question.",
-                "topic": "Enter a public question.",
                 "answer": "Enter an answer.",
             }.get(field, "Enter a name.")
         elif error["type"] == "string_too_long":
@@ -53,6 +52,10 @@ class Fields(BaseModel):
             except ValueError:
                 raise ValueError("Enter a valid date.") from None
         return value
+
+
+class NoteInput(Fields):
+    note: str = Field(max_length=4000)
 
 
 class PlanInput(Fields):

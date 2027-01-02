@@ -1,0 +1,26 @@
+{% extends 'base.html' %}
+{% from 'plans/fields.html' import field with context %}
+{% block back_link %}{{ back(destination, plan.title) }}{% endblock %}
+{% block title %}Day note · {{ plan.title }}{% endblock %}
+{% block content %}
+<div class="narrow stack">
+  <h1>{{ day.strftime('%A, %B') }} {{ day.day }}, {{ day.year }}</h1>
+  {% if conflict %}
+    <div class="notice" role="alert">
+      <h2>The plan changed</h2>
+      <p>Compare your draft with the saved note before saving again.</p>
+      <p class="notes">{{ saved or 'No note saved.' }}</p>
+    </div>
+  {% endif %}
+  <form method="post" class="stack" data-editor data-save data-source="/plans/{{ plan.id }}">
+    {{ csrf_input(request) }}
+    <input type="hidden" name="revision" value="{{ plan.revision }}">
+    {{ field('note', 'Day note', value, 'textarea', length=4000,
+       hint='Everyone on the plan can read this. Clear the text and save to remove the note.') }}
+    <div class="actions">
+      <button class="button">{{ 'Reapply changes' if conflict else 'Save note' }}</button>
+      <a href="{{ destination }}">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

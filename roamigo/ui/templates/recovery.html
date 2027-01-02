@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% set heading = 'Your changes weren’t sent' if reader else 'Your changes weren’t saved' %}
+{% block title %}{{ heading }}{% endblock %}
+{% block content %}
+<section class="narrow stack" data-editor data-source="{{ destination }}">
+  <h1 tabindex="-1" data-recovery-heading aria-describedby="recovery-message">{{ heading }}</h1>
+  <p id="recovery-message">{% if reader %}The organizer already received an earlier version. Copy your changes before leaving this page.{% else %}An earlier version was saved. Open the plan in a new tab to check it and make your changes. This draft stays here until you leave.{% endif %}</p>
+  <section class="private-idea">
+    <h2>Your draft</h2>
+    <dl class="draft-fields">
+      {% for label, value in fields.items() if value %}
+        <div><dt class="muted">{{ label }}</dt><dd class="notes">{{ value }}</dd></div>
+      {% endfor %}
+    </dl>
+  </section>
+  <div class="actions">
+    <a class="button" href="{{ destination }}" target="_blank" rel="noopener">Open plan in new tab</a>
+    <button type="button" class="text-button" data-copy-draft hidden>Copy draft</button>
+    <span role="status" data-copy-status></span>
+  </div>
+</section>
+{% endblock %}

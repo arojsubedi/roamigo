@@ -1,26 +1,35 @@
 {% extends "base.html" %}
-{% block back_link %}{{ back('/plans', 'My plans') }}{% endblock %}
+{% set onboarding = not account.full_name %}
+{% block back_link %}{% if not onboarding %}{{ back('/plans', 'My plans') }}{% endif %}{% endblock %}
 {% block title %}Profile{% endblock %}
 {% block content %}
 <section class="stack narrow">
-  <h1>Profile</h1>
-  <div class="field">
-    <strong>Verified email</strong>
-    <p>{{ email }}</p>
-  </div>
+  <h1>{{ 'Introduce yourself' if onboarding else 'Profile' }}</h1>
   <form class="stack" method="post" action="/profile" data-save data-editor data-source="/profile">
     {{ csrf_input(request) }}
     <div class="field">
-      <label for="display-name">Display name (optional)</label>
-      <input id="display-name" name="display_name" autocomplete="nickname" maxlength="80"
-             value="{{ display_name or '' }}" aria-describedby="name-hint{% if error %} name-error{% endif %}"
-             {% if error %}aria-invalid="true"{% endif %}>
-      <p class="muted" id="name-hint">Only you can see your name and email.</p>
-      {% if error %}<p class="error" role="alert" id="name-error">{{ error }}</p>{% endif %}
+      <label for="full-name">Full name</label>
+      <input id="full-name" name="full_name" autocomplete="name" maxlength="80" required value="{{ full_name or '' }}"
+             aria-describedby="name-hint{% if field == 'full_name' %} name-error{% endif %}" {% if field == 'full_name' %}aria-invalid="true"{% endif %}>
+      <p class="muted" id="name-hint">This is how you’ll appear in your plans and on past contributions.</p>
+      {% if field == 'full_name' %}<p class="error" role="alert" id="name-error">{{ error }}</p>{% endif %}
     </div>
-    <div class="actions">
-      <button class="button">Save changes</button>
+    <div class="field">
+      <label for="username">Username</label>
+      <input id="username" name="username" value="{{ username }}" placeholder="@username" autocomplete="username" autocapitalize="none" spellcheck="false" required
+             aria-describedby="username-hint{% if field == 'username' %} username-error{% endif %}" {% if field == 'username' %}aria-invalid="true"{% endif %}>
+      <p class="muted" id="username-hint">Organizers can invite you by username. Use 3–30 letters (a–z), numbers or underscores.</p>
+      {% if field == 'username' %}<p class="error" role="alert" id="username-error">{{ error }}</p>{% endif %}
+      {% if not onboarding %}
+        <button type="button" class="text-button" data-copy-username="@{{ account.username }}" hidden>Copy username</button>
+        <p role="status" id="copy-status"></p>
+      {% endif %}
     </div>
+    <div class="field">
+      <strong>Verified email</strong>
+      <p>{{ account.email }}</p>
+    </div>
+    <button class="button">{{ 'Continue' if onboarding else 'Save changes' }}</button>
     {% if saved %}<p role="status">Profile saved.</p>{% endif %}
   </form>
 </section>

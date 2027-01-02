@@ -1,19 +1,21 @@
 {% extends "base.html" %}
-{% set review_url = '/plans/' ~ plan.id ~ '/ideas/' ~ idea.id %}
-{% block back_link %}{% if item %}{{ back(review_url, 'Back to review') }}{% else %}{{ back('/plans/' ~ plan.id) }}{% endif %}{% endblock %}
+{% set review_url = '/plans/' ~ plan.id ~ '/ideas/' ~ idea.id ~ day_query %}
+{% set separator = '&' if day_query else '?' %}
+{% block back_link %}{% if item %}{{ back(review_url, 'Back to review') }}{% else %}{{ back('/plans/' ~ plan.id ~ day_query) }}{% endif %}{% endblock %}
 {% block title %}Review idea · {{ plan.title }}{% endblock %}
 
 {% macro editor() %}
-  <form method="post" action="{{ review_url }}{% if item %}?item_id={{ item.id }}{% endif %}" class="stack" data-save data-editor data-source="/plans/{{ plan.id }}">
+  <form method="post" action="{{ review_url }}{% if item %}{{ separator }}item_id={{ item.id }}{% endif %}" class="stack" data-save data-editor data-source="/plans/{{ plan.id }}">
     {{ csrf_input(request) }}
     <input type="hidden" name="submission_id" value="{{ submission_id }}">
     <input type="hidden" name="revision" value="{{ plan.revision }}">
     {% include 'plans/item_conflict.html' %}
     {% if errors.form %}<p class="error" role="alert">{{ errors.form }}</p>{% endif %}
     {% include 'plans/item_fields.html' %}
+    {% include 'plans/schedule.html' %}
     <div class="actions">
       <button class="button">{{ 'Update item' if item else 'Add to plan' }}</button>
-      <a href="/plans/{{ plan.id }}?day=all">Cancel</a>
+      <a href="/plans/{{ plan.id }}{{ day_query }}">Cancel</a>
     </div>
   </form>
 {% endmacro %}
@@ -25,8 +27,10 @@
     <h1>{{ 'Update an item' if item else 'Review idea' }}</h1>
   </header>
   <div class="private-idea">
-    <p class="muted">Private suggestion{% if idea.day %} · {{ idea.day.strftime('%b %d, %Y') }}{% endif %}</p>
+    <p class="muted">Private suggestion{% if idea.author_id %} from {{ idea.author_name or "Participant" }}{% endif %}{% if idea.day %} · {{ idea.day.strftime('%a, %b %d, %Y') }}{% endif %}</p>
     <p class="notes">{{ idea.message }}</p>
+    {% if idea.submitted_item_id and not idea.item_id %}<p class="muted">The suggested stop was removed.</p>{% endif %}
+    {% if item and idea.item_id == item.id %}<a class="text-button" href="{{ review_url }}">Choose another item or add one</a>{% endif %}
   </div>
   {% if choices %}
     <details{% if errors or conflict %} open{% endif %}>
@@ -38,9 +42,9 @@
       <ul class="plan-list">
         {% for choice in choices %}
           <li>
-            <a class="row" href="{{ review_url }}?item_id={{ choice.id }}">
+            <a class="row" href="{{ review_url }}{{ separator }}item_id={{ choice.id }}">
               <span><span class="choice-name">{{ choice.name }}</span>{% if choice.place %}<br><span class="muted">{{ choice.place }}</span>{% endif %}</span>
-              <span class="muted">{{ choice.day.strftime('%b %d, %Y') if choice.day else 'Unscheduled' }}{% if choice.start_time %} · {{ choice.hours }}{% endif %}</span>
+              <span class="muted">{{ choice.day.strftime('%a, %b %d, %Y') if choice.day else 'Unscheduled' }}{% if choice.start_time %} · {{ choice.hours }}{% endif %}</span>
             </a>
           </li>
         {% endfor %}

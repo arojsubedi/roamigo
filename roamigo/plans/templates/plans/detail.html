@@ -1,77 +1,111 @@
 {% extends 'base.html' %}
-{% from 'plans/fields.html' import date_span %}
-{% block back_link %}{% if not reader %}{{ back('/plans', 'My plans') }}{% endif %}{% endblock %}
+{% from 'plans/fields.html' import date_span, opening, fixed_query with context %}
+{% from 'plans/reference.html' import reference, day_note %}
+{% block back_link %}{{ back('/plans', 'My plans') }}{% endblock %}
 {% block title %}{{ plan.title }}{% endblock %}
-
-{% set day_query = '?day=' ~ selected if selected else '' %}
-{% macro plan_tool(path, name, label) -%}
-  <a class="icon-link" data-keep-day href="/plans/{{ plan.id }}/{{ path }}{{ day_query }}"
-     aria-label="{{ label }}" title="{{ label }}">{{ icon(name) }}</a>
-{%- endmacro %}
+{% set multiple = days|length > 1 %}
+{% set mode = '&view=timeline' if timeline else '' %}
 
 {% macro entries(rows) %}
   {% for item in rows %}
-    <div class="item">
+    {% if item.id in gaps %}
+      {{ opening(plan.id, item.day, gaps[item.id], reader) }}
+    {% endif %}
+    <div class="item" id="item-{{ item.id }}">
       {% if item.start_time %}
         <span class="time"><time>{{ item.start_time.strftime('%H:%M') }}</time>{% if item.end_time %}<span class="range-end">–<time>{{ item.end_time.strftime('%H:%M') }}</time></span>{% endif %}</span>
       {% endif %}
       <div class="item-body">
-        <h3>{{ item.name }}</h3>
+        <h3>{% if reader %}{{ item.name }}{% else %}
+            <a class="edit-stop" data-keep-day href="/plans/{{ plan.id }}/items/{{ item.id }}/edit{{ day_query }}" aria-label="Edit {{ item.name }}">{{ item.name }}{{ icon('edit') }}</a>
+          {% endif %}</h3>
+        {% if item.start_time %}<span class="stop-duration">{{ interval(item.start_time, item.end_time) or 'End time open' }}</span>{% endif %}
         {% if item.place %}<p>{{ item.place }}</p>{% endif %}
         {% if item.details %}<p class="notes">{{ item.details }}</p>{% endif %}
       </div>
-      {% if not reader %}
-        {{ plan_tool('items/' ~ item.id ~ '/edit', 'edit', 'Edit ' ~ item.name) }}
-      {% endif %}
     </div>
   {% endfor %}
 {% endmacro %}
 
+{% block status -%}
+  {% if reader and request.query_params.get("sent") == "1" %}Sent to the organizer{% elif reader and request.query_params.get("asked") == "1" %}Question posted. Everyone on this plan can see it.{% endif %}
+{%- endblock %}
 {% block content %}
-<article data-refresh data-itinerary {% if not reader %}data-revision="{{ plan.revision }}"{% endif %}>
-  {% if reader and request.query_params.get('sent') == '1' %}
-    <p role="status" class="notice">Sent to the organizer</p>
-  {% endif %}
-  {% if reader and request.query_params.get('asked') == '1' %}
-    <p role="status" class="notice">Question sent privately. Check back here for the organizer’s answer.</p>
-  {% endif %}
-  <header class="page-head{% if reader %} reader-head{% endif %}">
-    <div>
-      {% if days %}
-        <p class="eyebrow">{{ date_span(plan) }}</p>
+<article data-refresh data-itinerary class="{{ 'timeline' if timeline else '' }}" {% if not reader %}data-revision="{{ plan.revision }}"{% endif %}>
+  <header class="trip-head">
+    <h1>{{ plan.title }}</h1>
+    {% if days %}<p class="trip-dates">{{ date_span(plan) }}{% if multiple %} · {{ days|length }} days{% endif %}</p>{% endif %}
+    <div class="actions plan-actions">
+      {% if not reader %}
+        <a class="share-plan" data-keep-day href="/plans/{{ plan.id }}/share{{ day_query }}">{{ icon('share') }} Share</a>
+        <a class="icon-link" data-keep-day href="/plans/{{ plan.id }}/edit{{ day_query }}" title="Edit plan" aria-label="Edit plan">{{ icon('edit') }}</a>
       {% endif %}
-      <h1>{{ plan.title }}</h1>
     </div>
-    {% if not reader %}
-      <div class="actions plan-actions">
-        <a class="button" data-keep-day href="/plans/{{ plan.id }}/items/new{% if selected or days|length == 1 %}?day={{ selected or days[0] }}{% endif %}">Add an item</a>
-        {{ plan_tool('share', 'share', 'Share') }}
-        {{ plan_tool('edit', 'edit', 'Edit plan') }}
-        {% if pending or answers %}<a class="text-button" href="#questions">{{ 'New questions' if pending else 'Questions' }}</a>{% endif %}
-      </div>
-    {% elif answers %}
-      <a class="text-button" href="#questions">Questions &amp; answers</a>
-    {% elif questions_enabled %}
-      <a class="text-button" href="/read/{{ plan.id }}/ask">Ask a question</a>
-    {% endif %}
   </header>
-
-  {% if days|length > 1 %}
+  <nav class="plan-info" aria-label="Trip information">
+    {% if plan.note %}{{ reference('overview', 'Trip overview', plan.note, 'Trip overview') }}{% endif %}
+    <a data-keep-day href="/{{ 'read' if reader else 'plans' }}/{{ plan.id }}/people{{ day_query }}">{{ icon('people') }} People</a>
+    {% if pending or answers %}
+      <a href="#questions">{{ 'New questions' if pending else 'Questions & answers' }}</a>
+    {% elif reader and questions_enabled %}
+      <a data-keep-day href="/read/{{ plan.id }}/ask{{ day_query }}">Ask a question</a>
+    {% endif %}
+  </nav>
+  {% if has_times or not reader %}
+    <div class="itinerary-tools">
+      {% if has_times %}
+        <nav aria-label="Itinerary view" class="views">
+          {% for value in ['list', 'timeline'] %}
+            <a data-view="{{ value }}" href="?{% if selected %}day={{ selected }}&amp;{% endif %}view={{ value }}"
+              {% if timeline == (value == 'timeline') %}aria-current="page"{% endif %} aria-label="{{ value|title }}" title="{{ value|title }}">{{ icon(value) }}</a>
+          {% endfor %}
+        </nav>
+      {% endif %}
+      {% if not reader %}
+        <a class="button" data-keep-day href="/plans/{{ plan.id }}/items/new{{ day_query }}">{{ icon('plus') }} Add activity</a>
+      {% endif %}
+    </div>
+  {% endif %}
+  {% if multiple %}
     <nav class="day-nav" aria-label="Itinerary days">
-      <a href="?day=all" data-day-filter="all" {% if not selected %}aria-current="page"{% endif %}>All days</a>
-      {% for day in days %}
-        <a href="?day={{ day }}" data-day-filter="{{ day }}" {% if day == selected %}aria-current="page"{% endif %}>{{ day.strftime('%a, %b') }} {{ day.day }}</a>
-      {% endfor %}
-      {% if agenda.get(None) %}<a href="#unscheduled">Unscheduled</a>{% endif %}
+      <a href="?day=all{{ mode }}" data-day-filter="all" {% if not selected %}aria-current="page"{% endif %}>All days</a>
+      <button type="button" data-step="-1" aria-label="Previous day" hidden>{{ icon('back') }}</button>
+      <div class="date-strip">
+        {% for day in days %}
+          <a href="?day={{ day }}{{ mode }}" data-day-filter="{{ day }}" {% if day == selected %}aria-current="page"{% endif %}
+             aria-label="{{ day.strftime('%a, %b') }} {{ day.day }}"><span>{{ day.strftime('%a') }}</span> {{ day.strftime('%b') }} {{ day.day }}</a>
+        {% endfor %}
+      </div>
+      <button type="button" data-step="1" aria-label="Next day" hidden>{{ icon('back') }}</button>
     </nav>
   {% endif %}
 
-  <div {% if plan.note %}class="columns"{% endif %}>
-    <div class="agenda">
-      {% for day in days %}
-        <section data-itinerary-day="{{ day }}"{% if selected and selected != day %} hidden{% endif %}>
-          <h2>{{ day.strftime('%A, %B') }} {{ day.day }}</h2>
-          {% set rows = agenda.get(day, []) %}
+  <div class="agenda">
+    {% if agenda.get(None) and days %}<a class="unscheduled-link" data-day-filter="all" href="?day=all{{ mode }}#unscheduled">Unscheduled ({{ agenda[None]|length }})</a>{% endif %}
+    {% for day in days %}
+      {% set rows = agenda.get(day, []) %}
+      {% set count = (rows|length ~ (' activity' if rows|length == 1 else ' activities')) if rows else 'Open day' %}
+      {% set note_url = '/plans/' ~ plan.id ~ '/notes/' ~ day ~ day_query %}
+      {% set label = day.strftime('%A, %B') ~ ' ' ~ day.day %}
+      <section id="day-{{ day }}" data-itinerary-day="{{ day }}" {% if selected and selected != day %}hidden{% endif %}>
+        <div class="day-heading">
+          <h2 tabindex="-1">
+            {% if multiple %}<span class="day-number">Day {{ loop.index }} of {{ days|length }}</span>{% endif %}
+            {% if multiple %}<a data-focus-day="{{ day }}" href="?day={{ day }}{{ mode }}" {% if selected %}hidden{% endif %}>{{ label }}</a>{% endif %}
+            <span data-heading-date {% if multiple and not selected %}hidden{% endif %}>{{ label }}</span>
+          </h2>
+          {% if multiple %}
+            <button type="button" data-collapse aria-controls="activities-{{ day }}" aria-expanded="true" hidden
+              aria-label="{{ label }} · {{ count }}">
+              {{ count }}{{ icon('back') }}
+            </button>
+          {% endif %}
+        </div>
+        <div id="activities-{{ day }}" class="day-body">
+          {% if day in notes %}
+            {{ day_note(day, notes[day], note_url if not reader else '') }}
+          {% endif %}
+          <div class="day-list">
           {% if rows %}
             {{ entries(rows|selectattr('start_time')) }}
             {% set flexible = rows|rejectattr('start_time')|list %}
@@ -79,31 +113,34 @@
               <p class="eyebrow">Time open</p>
               {{ entries(flexible) }}
             {% endif %}
-          {% elif not reader and days|length > 1 %}
-            <a href="/plans/{{ plan.id }}/items/new?day={{ day }}" data-overview-only{% if selected %} hidden{% endif %}>Add an item<span class="sr-only"> for {{ day }}</span></a>
-            <p class="muted" data-day-only{% if not selected %} hidden{% endif %}>Nothing scheduled yet</p>
           {% else %}
-            <p class="muted">Nothing scheduled yet</p>
+            <p class="muted empty-day" {% if not reader and multiple %}data-empty-day {% if not selected %}hidden{% endif %}{% endif %}>Nothing scheduled yet</p>
           {% endif %}
-          {% include 'suggestions/day.html' ignore missing %}
-        </section>
-      {% endfor %}
-      {% if agenda.get(None) %}
-        <section id="unscheduled">
-          <h2>Unscheduled</h2>
-          {{ entries(agenda[None]) }}
-        </section>
-      {% elif not days %}
-        <p class="muted">{{ 'Nothing scheduled yet' if reader else 'Start with an item. You can add dates later.' }}</p>
-      {% endif %}
-      {% with day=None %}{% include 'suggestions/day.html' ignore missing %}{% endwith %}
-    </div>
-    {% if plan.note %}
-      <aside>
-        <h2>Shared note</h2>
-        <p class="notes">{{ plan.note }}</p>
-      </aside>
+          {% if not reader %}
+            <div class="actions day-actions">
+              <a class="text-button day-add" data-fixed-date="{{ day }}" href="/plans/{{ plan.id }}/items/new{{ fixed_query(day) }}"
+                {% if not rows %}data-overview-only{% if selected or not multiple %} hidden{% endif %}{% endif %}>
+                {{ icon('plus') }} Add activity<span class="sr-only"> for {{ label }}</span>
+              </a>
+              {% if day not in notes %}
+                <a class="day-note-link" data-keep-day href="{{ note_url }}" aria-label="Add note for {{ label }}">{{ icon('note') }} Add note</a>
+              {% endif %}
+            </div>
+          {% endif %}
+          {% include 'suggestions/day.html' %}
+          </div>
+        </div>
+      </section>
+    {% endfor %}
+    {% if agenda.get(None) %}
+      <section id="unscheduled" {% if selected and multiple %}hidden{% endif %}>
+        <h2 tabindex="-1">Unscheduled</h2>
+        {{ entries(agenda[None]) }}
+      </section>
+    {% elif not days %}
+      <p class="muted">{{ 'Nothing scheduled yet' if reader else 'Start with an activity. You can add dates later.' }}</p>
     {% endif %}
+    {% with day=None %}{% include 'suggestions/day.html' %}{% endwith %}
   </div>
   {% include 'questions/list.html' %}
 </article>

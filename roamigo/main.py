@@ -93,6 +93,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.exception_handler(HTTPException)
     async def http_error(request: Request, exc: HTTPException) -> Response:
+        if exc.status_code == 303 and exc.headers and exc.headers.get("Location") == "/profile":
+            return RedirectResponse("/profile", 303)
         if exc.status_code == 401 and request.method == "GET":
             return RedirectResponse("/", 303)
         message = ERRORS.get(exc.status_code, "The request could not be completed.")

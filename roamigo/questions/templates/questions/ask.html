@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 {% from 'plans/fields.html' import field with context %}
-{% block back_link %}{{ back('/read/' ~ plan_id) }}{% endblock %}
+{% block back_link %}{{ back('/read/' ~ plan_id ~ day_query) }}{% endblock %}
 {% block title %}Ask a question · {{ title }}{% endblock %}
 {% block content %}
 <section class="narrow stack" data-editor data-source="/read/{{ plan_id }}">
@@ -10,15 +10,14 @@
     <p class="notice" role="alert">Questions are closed. Nothing was sent.</p>
     <p class="notes">{{ values.get('message', '') }}</p>
   {% else %}
-    <p>Only the organizer receives your message. They can share an answer in their own words here on the plan.</p>
+    <p>Everyone on this plan will see your question and your name, {{ request.state.account.full_name }}.</p>
     <form method="post" class="stack" data-save>
       {{ csrf_input(request) }}
-      <input type="hidden" name="generation" value="{{ generation }}">
       <input type="hidden" name="submission_id" value="{{ values.submission_id }}">
-      {{ field('message', 'Your question', values.get('message'), 'textarea', length=500, required=True, hint='Leave out names and personal details.') }}
+      {{ field('message', 'Your question', values.get('message'), 'textarea', length=500, required=True) }}
       <div class="actions">
         <button class="button">Send question</button>
-        <a href="/read/{{ plan_id }}">Cancel</a>
+        <a href="/read/{{ plan_id }}{{ day_query }}">Cancel</a>
       </div>
     </form>
   {% endif %}

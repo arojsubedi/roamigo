@@ -40,6 +40,16 @@ class Plan(Base):
         self.updated_at = datetime.now(UTC)
 
 
+def interval(start: time | None, end: time | None) -> str:
+    """Display only a known, positive same-day interval."""
+    if start is None or end is None or end <= start:
+        return ""
+    hours, minutes = divmod((end.hour - start.hour) * 60 + end.minute - start.minute, 60)
+    return " ".join(
+        filter(None, [f"{hours} hr" if hours else "", f"{minutes} min" if minutes else ""])
+    )
+
+
 class Item(Base):
     __tablename__ = "items"
     __table_args__ = (
@@ -58,6 +68,10 @@ class Item(Base):
     day: Mapped[date | None]
     start_time: Mapped[time | None]
     end_time: Mapped[time | None]
+
+    @property
+    def duration(self) -> str:
+        return interval(self.start_time, self.end_time)
 
     @property
     def hours(self) -> str:
@@ -80,3 +94,24 @@ class Creation(Base):
     plan_id: Mapped[int | None] = mapped_column(
         ForeignKey("plans.id", ondelete="SET NULL"), index=True
     )
+
+
+class PlanArchive(Base):
+    __tablename__ = "plan_archives"
+
+    account_id: Mapped[int] = mapped_column(
+        ForeignKey("accounts.id", ondelete="CASCADE"), primary_key=True
+    )
+    plan_id: Mapped[int] = mapped_column(
+        ForeignKey("plans.id", ondelete="CASCADE"), primary_key=True
+    )
+
+
+class DayNote(Base):
+    __tablename__ = "day_notes"
+
+    plan_id: Mapped[int] = mapped_column(
+        ForeignKey("plans.id", ondelete="CASCADE"), primary_key=True
+    )
+    day: Mapped[date] = mapped_column(primary_key=True)
+    note: Mapped[str] = mapped_column(String(4000))

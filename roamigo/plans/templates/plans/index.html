@@ -1,23 +1,99 @@
 {% extends 'base.html' %}
 {% from 'plans/fields.html' import date_span %}
 {% block title %}My plans{% endblock %}
+
+{% macro plan_row(plan, stored=False) %}
+  {% set stops = previews.get(plan.id, []) %}
+  {% set owned = plan.owner_id == account_id %}
+  <li class="plan-summary"{% if plan.end_date and not stored %} data-ends="{{ plan.end_date }}"{% endif %}>
+    <a href="{{ '/plans/' if owned else '/read/' }}{{ plan.id }}" aria-labelledby="title-{{ plan.id }}" aria-describedby="dates-{{ plan.id }}">
+      <span class="plan-intro">
+        <span class="eyebrow" id="dates-{{ plan.id }}">{{ date_span(plan) if plan.start_date else 'Dates open' }}</span>
+        {% if not owned %}<span class="muted shared-label">Shared with me</span>{% endif %}
+        <span class="plan-title" id="title-{{ plan.id }}">{{ plan.title }}</span>
+        {% if not stored %}
+          {% set members = group_sizes.get(plan.id, 1) %}
+          <span class="muted plan-facts">
+            {% if plan.start_date %}
+              {% set days = (plan.end_date - plan.start_date).days + 1 %}
+              <span>{{ days }} {{ 'day' if days == 1 else 'days' }}</span>
+            {% endif %}
+            <span>{{ members }} {{ 'person' if members == 1 else 'people' }}</span>
+            {% if stops %}<span>{{ stops[0].total }} {{ 'item' if stops[0].total == 1 else 'items' }}</span>{% endif %}
+          </span>
+          {% if not stops %}<span class="muted">{{ 'What would you like to do first?' if owned else 'Nothing scheduled yet' }}</span>{% endif %}
+        {% endif %}
+      </span>
+      {% if stops %}
+        <span class="plan-sample">
+          {% for stop in stops %}
+            <span class="sample-stop">
+              <span class="sample-when">{% if stop.day %}{{ stop.day.strftime('%a, %b') }} {{ stop.day.day }}{% if stop.start_time %} · {{ stop.start_time.strftime('%H:%M') }}{% endif %}{% else %}Unscheduled{% endif %}</span>
+              <span class="sample-name">{{ stop.name }}</span>
+              {% if stop.place %}<span class="muted sample-place">{{ stop.place }}</span>{% endif %}
+            </span>
+          {% endfor %}
+        </span>
+      {% endif %}
+    </a>
+    {% if not stored %}
+      <details class="plan-options">
+        <summary aria-labelledby="options-{{ plan.id }} title-{{ plan.id }}" title="Plan options">
+          <span class="sr-only" id="options-{{ plan.id }}">Options for</span>{{ icon('more') }}
+        </summary>
+    {% endif %}
+    <form method="post" action="/plans/{{ plan.id }}/archive" data-save>
+      {{ csrf_input(request) }}
+      <button class="text-button" name="action" value="{{ 'restore' if stored else 'archive' }}" aria-describedby="title-{{ plan.id }}">{{ 'Restore' if stored else 'Archive for me' }}</button>
+    </form>
+    {% if not stored %}</details>{% endif %}
+  </li>
+{% endmacro %}
+
 {% block content %}
 <section class="plans-home" data-refresh>
   <header class="page-head">
     <h1>My plans</h1>
-    {% if plans %}<a class="button" href="/plans/new">New plan</a>{% endif %}
+    {% if plans or shared or invitations or archived %}<a class="button" href="/plans/new">New plan</a>{% endif %}
   </header>
   {% if plans %}
-    <ul class="plan-list">
-      {% for plan in plans %}
-        <li>
-          <a class="row" href="/plans/{{ plan.id }}">
-            <span>{{ plan.title }}</span>
-            {% if plan.start_date %}<span class="muted">{{ date_span(plan) }}</span>{% endif %}
-          </a>
-        </li>
-      {% endfor %}
+    <ul class="plan-list current-plans">
+      {% for plan in plans %}{{ plan_row(plan) }}{% endfor %}
     </ul>
+  {% endif %}
+  {% if invitations %}
+    <section class="questions">
+      <h2>Invitations</h2>
+      <ul class="plan-list">
+        {% for plan in invitations %}
+          <li><a class="row" href="/join/{{ plan.id }}"><span>{{ plan.title }}</span><span class="muted">View invitation</span></a></li>
+        {% endfor %}
+      </ul>
+    </section>
+  {% endif %}
+  {% if shared %}
+    <section class="shared-plans">
+      <h2>Shared with me</h2>
+      <ul class="plan-list current-plans">
+        {% for plan in shared %}{{ plan_row(plan) }}{% endfor %}
+      </ul>
+    </section>
+  {% endif %}
+  {% if plans or shared or invitations or archived %}
+    <p data-no-active {% if plans or shared or invitations %}hidden{% endif %}>No active plans. Start a new one whenever you’re ready.</p>
+    <details data-past hidden>
+      <summary>Past plans</summary>
+      <ul class="plan-list"></ul>
+    </details>
+    {% if archived %}
+      <details data-archived>
+        <summary>Archived plans ({{ archived|length }})</summary>
+        <p class="muted">Only your list changes. Everyone keeps access to the plan.</p>
+        <ul class="plan-list">
+          {% for plan in archived %}{{ plan_row(plan, True) }}{% endfor %}
+        </ul>
+      </details>
+    {% endif %}
   {% else %}
     <div class="first-plan">
       <section class="first-plan-intro" aria-labelledby="first-plan-title">

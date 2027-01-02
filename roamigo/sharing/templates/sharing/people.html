@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% block back_link %}{{ back('/read/' ~ plan_id ~ day_query) }}{% endblock %}
+{% block back_link %}{{ back(('/plans/' if is_organizer else '/read/') ~ plan_id ~ day_query) }}{% endblock %}
 {% block title %}People · {{ title }}{% endblock %}
 {% block content %}
 <section class="stack narrow" data-refresh>
@@ -8,11 +8,15 @@
     <h1>People</h1>
   </header>
   <ul class="plan-list people">
-    <li class="row"><strong>{{ organizer or 'Plan owner' }}</strong><span class="muted">Organizer</span></li>
+    <li class="row"><strong>{{ organizer or 'Plan owner' }}</strong><span class="muted">Organizer{{ ' · You' if is_organizer else '' }}</span></li>
     {% for member in members %}
       <li class="row">{{ member.full_name or 'Participant' }}{% if member.account_id == request.state.account.id %}<span class="muted">You</span>{% endif %}</li>
     {% endfor %}
   </ul>
+  {% if is_organizer %}
+    {% if not members %}<p class="muted">No one else has joined yet.</p>{% endif %}
+    <a href="/plans/{{ plan_id }}/share{{ day_query }}">Invite or manage people</a>
+  {% else %}
   <details>
     <summary>Leave plan</summary>
     <p>You’ll lose access to this plan. Your questions and suggestions will stay where you shared them.</p>
@@ -24,5 +28,6 @@
       <button class="button danger">Leave plan</button>
     </form>
   </details>
+  {% endif %}
 </section>
 {% endblock %}

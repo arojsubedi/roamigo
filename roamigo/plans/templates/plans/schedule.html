@@ -1,5 +1,10 @@
 {% from 'plans/fields.html' import opening, fixed_query with context %}
+{% from 'plans/reference.html' import day_note %}
 {% set chosen = fixed_day or values.day or '' %}
+<div class="schedule-panel">
+{% for date, text in notes.items() if not fixed_day or date == fixed_day %}
+  <div data-date-note="{{ date }}" {% if date|string != chosen|string %}hidden{% endif %}>{{ day_note(date, text) }}</div>
+{% endfor %}
 {% for date, stops in schedule.items() %}
   <details open class="schedule-preview" data-schedule="{{ date or '' }}"{% if (date or '')|string != chosen|string %} hidden{% endif %}>
     <summary>{% if date %}{{ date.strftime('%A, %B') }} {{ date.day }} · Schedule{% else %}Unscheduled activities{% endif %}</summary>
@@ -34,3 +39,4 @@
 {% if plan.start_date %}
   <p class="muted empty-schedule" data-empty-schedule {% if not chosen or chosen in schedule %}hidden{% endif %}>No activities scheduled for this date.</p>
 {% endif %}
+</div>

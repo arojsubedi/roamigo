@@ -1,0 +1,27 @@
+{% from 'navigation.html' import icon %}
+{% macro reference(id, title, text, label) %}
+  <button type="button" class="reference-link" popovertarget="{{ id }}">{{ icon('note') }}{{ label }}</button>
+  <div class="reference" id="{{ id }}" popover role="region" aria-labelledby="{{ id }}-heading">
+    <div class="row">
+      <h2 id="{{ id }}-heading">{{ title }}</h2>
+      <button type="button" class="text-button" popovertarget="{{ id }}" popovertargetaction="hide">Close</button>
+    </div>
+    <p class="notes">{{ text }}</p>
+  </div>
+{% endmacro %}
+
+{% macro day_note(day, text, edit_url='') %}
+  {% set label = day.strftime('%A, %B') ~ ' ' ~ day.day %}
+  <aside class="day-note">
+    <div class="row">
+      <strong>Note for {{ day.strftime('%a, %b') }} {{ day.day }}</strong>
+      {% if edit_url %}<a data-keep-day href="{{ edit_url }}" aria-label="Edit note for {{ label }}">Edit</a>{% endif %}
+    </div>
+    {% if text|length > 120 or text.count('\n') > 2 %}
+      <p class="notes">{{ text.splitlines()[0]|truncate(85, true, '…', 0) }}</p>
+      {{ reference('note-' ~ day, label, text, 'Read full note') }}
+    {% else %}
+      <p class="notes">{{ text }}</p>
+    {% endif %}
+  </aside>
+{% endmacro %}

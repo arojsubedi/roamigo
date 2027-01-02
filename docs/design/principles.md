@@ -48,7 +48,7 @@ In dark mode use charcoal paper, warm ivory text and a lighter terracotta accent
 ## Layout and controls
 
 - Use a 4 px grid. Allow 4–8 px within a label group, 12–16 px within a row, 24 px between groups and 32–40 px between sections. Use 16, 24 and 32 px page gutters on phones, tablets and desktops.
-- Keep a single reading order. Limit prose to 60–68 characters per line and the page to 1136 px. Keep the trip overview above the itinerary and day notes beside their dates. Pair weekday labels with calendar dates. Use simple rows with a shared leading edge. Avoid nested cards.
+- Keep a single reading order. Limit prose to 60–68 characters per line and the page to 1136 px. Keep the trip overview available on demand. Place day notes to the right of a wide schedule or near the date on phones. Pair weekday labels with calendar dates. Use simple rows with a shared leading edge. Avoid nested cards.
 - Use 8–10 px corners on controls and 16 px on overlays. Reserve shadows for floating surfaces. Use consistent 20 px outline icons with accessible names. Aim for 44–48 px touch targets. Put frequent actions within thumb reach and separate destructive actions.
 - Keep the brand and account menu in the same positions across pages. Place a labeled parent link above the relevant content when needed. It must work on a direct visit. Use familiar icons for repeated tools. Name each icon by its action and target. Keep primary and destructive actions visibly labeled.
 - Use links for navigation and native buttons for actions. Label fields visibly, associate errors with inputs and make the full choice label tappable. Show unambiguous dates and the scheduled clock time.

@@ -31,10 +31,10 @@
     {% endif %}
   </div>
 {% endif %}
-<details class="item-optional" {% if values.place or values.details or errors.get('place') or errors.get('details') %}open{% endif %}>
-  <summary>Place and details</summary>
+{{ field('place', 'Place or meeting point (optional)', values.place, length=300) }}
+<details class="item-optional" {% if values.details or errors.get('details') %}open{% endif %}>
+  <summary>Activity details</summary>
   <div class="stack">
-    {{ field('place', 'Place or meeting point', values.place, length=300) }}
-    {{ field('details', 'Details', values.details, 'textarea', length=4000) }}
+    {{ field('details', 'Details', values.details, 'textarea', length=4000, hint='Directions, booking references or instructions for the group.') }}
   </div>
 </details>

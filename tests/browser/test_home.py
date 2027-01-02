@@ -110,7 +110,6 @@ def test_header_stays_in_place_across_plan_navigation(owner_page: Page) -> None:
         page.get_by_role("link", name="Yellowstone").click()
         page.wait_for_url(plan)
         assert header_positions() == baseline
-        page.get_by_label("Plan options").click()
         page.get_by_role("link", name="Edit plan").click()
         page.wait_for_url(plan + "/edit")
         assert header_positions() == baseline

@@ -147,6 +147,7 @@ function updateItinerary(root) {
   });
   const unscheduled = root.querySelector("#unscheduled");
   if (unscheduled) unscheduled.hidden = !!day;
+  for (const empty of root.querySelectorAll("[data-empty-day]")) empty.hidden = !day;
   for (const action of root.querySelectorAll("[data-overview-only]")) {
     action.hidden = !!day || !dates.length;
   }
@@ -478,7 +479,6 @@ async function refresh() {
         });
         const offset = anchor?.getBoundingClientRect().top;
         const focused = document.activeElement.closest(".item")?.id;
-        if (view.querySelector(".overview details[open]")) fresh.querySelector(".overview details")?.setAttribute("open", "");
         view.replaceWith(fresh);
         if (fresh.hasAttribute("data-itinerary")) {
           updateItinerary(fresh);
@@ -564,6 +564,7 @@ installSchedule();
 // Compare clock fields as HH:MM, without time zone conversion.
 function checkSchedule(form) {
   const day = form.elements.day?.value || "";
+  for (const note of form.querySelectorAll("[data-date-note]")) note.hidden = note.dataset.dateNote !== day;
   let schedule;
   for (const group of form.querySelectorAll("[data-schedule]")) {
     group.hidden = group.dataset.schedule !== day;

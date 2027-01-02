@@ -20,11 +20,18 @@ def test_switching_itinerary_days_keeps_the_page(owner_page: Page) -> None:
     expect(page.get_by_role("heading", name="New Year trip")).to_be_visible()
     page.wait_for_load_state("domcontentloaded")
     plan_url = page.url
-    page.evaluate("window.originalNote = document.querySelector('aside')")
+    page.evaluate("window.originalNote = document.querySelector('#overview')")
     day_nav = page.get_by_role("navigation", name="Itinerary days")
+    page.evaluate("document.fonts.ready")
+    position = day_nav.bounding_box()
+    expect(page.locator("#overview")).to_be_hidden()
+    page.get_by_role("button", name="Trip overview").click()
+    expect(page.locator("#overview")).to_be_visible()
+    assert day_nav.bounding_box() == position
+    page.keyboard.press("Escape")
     saturday = day_nav.get_by_role("link", name="Sat, Jan 2")
     saturday.press("Enter")
-    assert page.evaluate("window.originalNote === document.querySelector('aside')")
+    assert page.evaluate("window.originalNote === document.querySelector('#overview')")
     expect(saturday).to_be_focused()
     expect(saturday).to_have_attribute("aria-current", "page")
     expect(page.get_by_role("heading", name="Saturday, January 2")).to_be_visible()
@@ -42,7 +49,7 @@ def test_switching_itinerary_days_keeps_the_page(owner_page: Page) -> None:
     expect(page.get_by_role("heading", name="Saturday, January 2")).to_be_visible()
     page.go_forward()
     expect(page.get_by_role("heading", name="Sunday, January 3")).to_be_visible()
-    assert page.evaluate("window.originalNote === document.querySelector('aside')")
+    assert page.evaluate("window.originalNote === document.querySelector('#overview')")
     page.set_viewport_size({"width": 1366, "height": 900})
     page.reload()
     expect(day_nav.get_by_role("link", name="Sun, Jan 3")).to_have_attribute("aria-current", "page")
@@ -117,7 +124,6 @@ def test_mobile_day_change_and_unscheduling(owner_page: Page) -> None:
     page.get_by_role("link", name="Back to plan").click()
     expect(sunday).to_have_attribute("aria-current", "page")
 
-    page.get_by_label("Plan options").click()
     page.get_by_role("link", name="Edit plan").click()
     page.get_by_label("End date").clear()
     page.get_by_role("button", name="Save changes").click()
@@ -216,11 +222,10 @@ def test_clock_time_stays_the_same_across_viewers(owner_page: Page, browser: Bro
     expect(owner.get_by_label("Time zone", exact=True)).to_have_count(0)
     owner.get_by_role("button", name="Create plan").click()
     owner.get_by_role("link", name="Add activity", exact=True).click()
-    expect(owner.get_by_label("Place or meeting point")).to_be_hidden()
+    expect(owner.get_by_label("Place or meeting point")).to_be_visible()
     owner.get_by_label("Name").fill("Dessert")
     owner.get_by_label("Start time").fill("23:30")
     owner.get_by_label("End time").fill("23:55")
-    owner.get_by_text("Place and details").click()
     owner.get_by_label("Place or meeting point").fill("West patio")
     owner.get_by_role("button", name="Add activity").click()
     expect(owner.locator("time")).to_have_text(["23:30", "23:55"])
@@ -236,7 +241,6 @@ def test_clock_time_stays_the_same_across_viewers(owner_page: Page, browser: Bro
     expect(viewer.locator(".viewer-time")).to_have_count(0)
     expect(viewer.get_by_text("West patio")).to_be_visible()
     assert viewer.evaluate("document.documentElement.scrollWidth <= innerWidth")
-    viewer.get_by_label("Plan options").click()
     viewer.get_by_role("link", name="Edit plan").click()
     expect(viewer.locator("#zone")).to_have_count(0)
     viewer.close()
@@ -252,7 +256,6 @@ def test_corrected_draft_after_interrupted_save(owner_page: Page) -> None:
     page.get_by_role("link", name="Add activity", exact=True).click()
     page.wait_for_load_state("load")
     page.get_by_label("Name").fill("Breakfast")
-    page.get_by_text("Place and details").click()
     place = page.get_by_label("Place or meeting point")
     place.fill("Lobby")
     add = page.get_by_role("button", name="Add activity")
@@ -607,6 +610,29 @@ def test_r29_long_trip_navigation(owner_page: Page, client: TestClient) -> None:
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
 
 
+def test_empty_day_note_follows_activity_date(owner_page: Page, client: TestClient) -> None:
+    page = owner_page
+    plan = client.post(
+        "/plans/new",
+        data=form(client.get("/plans/new"))
+        | {"title": "Day walks", "start_date": "2030-04-01", "end_date": "2030-04-02"},
+    ).headers["location"]
+    note = "Bring a jacket. " * 10 + "Meet at the lodge."
+    edit_note = plan + "/notes/2030-04-02"
+    client.post(edit_note, data=form(client.get(edit_note)) | {"note": note})
+    page.goto(plan)
+    expect(page.get_by_role("button", name="Tuesday, April 2 · Open day")).to_be_visible()
+    page.get_by_role("link", name="Add activity", exact=True).click()
+    date = page.get_by_label("Date", exact=True)
+    date.fill("2030-04-02")
+    expect(page.get_by_text(note, exact=True)).to_be_hidden()
+    page.get_by_role("button", name="Read full note").click()
+    expect(page.get_by_text(note, exact=True)).to_be_visible()
+    page.keyboard.press("Escape")
+    date.fill("2030-04-01")
+    expect(page.locator(".day-note")).to_be_hidden()
+
+
 def test_shared_timeline_refresh_and_day_note(
     owner_page: Page, client: TestClient, guest: TestClient, browser: Browser, base_url: str
 ) -> None:
@@ -636,10 +662,14 @@ def test_shared_timeline_refresh_and_day_note(
     page.wait_for_function("!refreshing")
     assert page.evaluate("window.schedule === document.querySelector('[data-itinerary]')")
     expect(page.locator("#status")).to_be_empty()
-    page.get_by_role("link", name="Add day note").click()
+    page.get_by_role("link", name="Add note for").click()
     page.get_by_label("Day note").fill("Bring water")
     page.get_by_role("button", name="Save note").click()
     expect(page.get_by_text("Bring water")).to_be_visible()
+    page.get_by_role("link", name="Add activity", exact=True).click()
+    expect(page.get_by_text("Bring water")).to_be_visible()
+    page.get_by_role("link", name="Cancel").click()
+    expect(page).to_have_url(url)
     page.get_by_role("link", name="Share").click()
     page.get_by_role("button", name="Create link").click()
     invitation = page.get_by_label("Plan link").input_value()
@@ -656,8 +686,12 @@ def test_shared_timeline_refresh_and_day_note(
             "aria-current", "page"
         )
         expect(reader.get_by_text("Bring water")).to_be_visible()
-        expect(reader.get_by_role("link", name="Edit day note")).to_have_count(0)
+        expect(reader.get_by_role("link", name="Edit note for")).to_have_count(0)
         assert reader.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.get_by_role("link", name="Back to plan").click()
+    expect(page).to_have_url(url)
+    page.get_by_role("link", name="People", exact=True).click()
+    expect(page.locator(".people li")).to_have_count(2)
     page.get_by_role("link", name="Back to plan").click()
     expect(page).to_have_url(url)
     page.get_by_role("link", name="Edit Walk").click()

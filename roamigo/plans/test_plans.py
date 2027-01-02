@@ -199,9 +199,7 @@ def test_first_timed_item_does_not_need_zone(client: TestClient) -> None:
     assert "01:30" in client.get(plan).text
     invalid = client.post(add, data=form(client.get(add)) | {"name": "Walk", "place": "a" * 301})
     assert invalid.status_code == 422
-    assert BeautifulSoup(invalid.text, "html.parser").select_one(
-        ".item-optional[open] #place-error"
-    )
+    assert BeautifulSoup(invalid.text, "html.parser").select_one("#place-error")
 
 
 def test_only_known_starters_prefill_without_creating_plans(client: TestClient) -> None:

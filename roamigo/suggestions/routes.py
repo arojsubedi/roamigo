@@ -20,7 +20,7 @@ from roamigo.plans.service import (
     reserve_creation,
     save_item,
 )
-from roamigo.plans.views import day_query, editor_schedule, recover_item
+from roamigo.plans.views import day_notes, day_query, editor_schedule, recover_item
 from roamigo.sharing.access import reader_plan
 from roamigo.suggestions.models import Idea
 from roamigo.ui import recover_draft, render
@@ -214,6 +214,7 @@ def review_form(
         plan=plan,
         idea=idea,
         day_query=day_query(request, plan),
+        notes=day_notes(db, plan),
         schedule=editor_schedule(db, plan, item),
         item=item,
         choices=choices,

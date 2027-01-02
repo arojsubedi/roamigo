@@ -180,9 +180,18 @@ def remove(request: Request, plan_id: int, token: UUID, owner: Owner, db: DB) ->
     return RedirectResponse(f"/plans/{plan.id}/share{day_query(request, plan)}", 303)
 
 
+@router.get("/plans/{plan_id}/people")
+def organizer_people(request: Request, plan_id: int, db: DB, owner: Owner) -> Response:
+    return roster(request, db, owned_plan(db, owner.id, plan_id), organizer=True)
+
+
 @router.get("/read/{plan_id}/people")
 def people(request: Request, plan_id: int, db: DB) -> Response:
     plan, _ = reader_plan(request, db, plan_id)
+    return roster(request, db, plan, organizer=False)
+
+
+def roster(request: Request, db: DB, plan: Plan, *, organizer: bool) -> Response:
     members = db.execute(
         select(Account.full_name, Membership.account_id, Membership.token)
         .join(Membership, Account.id == Membership.account_id)
@@ -192,6 +201,7 @@ def people(request: Request, plan_id: int, db: DB) -> Response:
     return render(
         request,
         "sharing/people.html",
+        is_organizer=organizer,
         plan_id=plan.id,
         title=plan.title,
         organizer=db.scalar(select(Account.full_name).where(Account.id == plan.owner_id)),

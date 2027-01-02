@@ -320,6 +320,7 @@ def item_form(
             fixed_day=fixed_day,
             selected=focused_day(request, plan),
             schedule=schedule,
+            notes=day_notes(db, plan),
             day_query=day_query(request, plan),
             status_code=409 if stale else 422 if errors else 200,
             submission_id=values.get("submission_id") or uuid4(),

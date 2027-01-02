@@ -167,7 +167,11 @@ def test_r14_adoption_checks_the_schedule(
     assert "Brunch" not in guest.get(reader).text
     assert client.get(review).status_code == 200
     assert (
-        client.post(review, data=draft | {"start_time": "10:00", "end_time": ""}).status_code == 303
+        client.post(review, data=draft | {"start_time": "10:00", "end_time": ""}).status_code == 422
+    )
+    assert (
+        client.post(review, data=draft | {"start_time": "10:00", "end_time": "11:00"}).status_code
+        == 303
     )
     assert "Brunch" in guest.get(reader).text
 
@@ -184,7 +188,10 @@ def prepare_change(
         "start_time": "09:00",
         "end_time": "10:00",
     }
-    for values in (breakfast, {"name": "Walk", "day": breakfast["day"], "start_time": "10:00"}):
+    for values in (
+        breakfast,
+        {"name": "Walk", "day": breakfast["day"], "start_time": "10:00", "end_time": "11:00"},
+    ):
         assert client.post(add, data=form(client.get(add)) | values).status_code == 303
     send = reader + "/suggest"
     fields = form(guest.get(send + "?day=2027-04-10"))
@@ -213,7 +220,7 @@ def test_apply_change_once(
     unchanged = client.post(path, data=draft)
     assert unchanged.status_code == 422
     overlap = client.post(path, data=draft | {"end_time": "10:30"})
-    assert overlap.status_code == 422 and "Walk” (10:00)" in overlap.text
+    assert overlap.status_code == 422 and "Walk” (10:00–11:00)" in overlap.text
     assert 'value="10:30"' in overlap.text
     assert client.get(path).status_code == 200
     assert "09:00" in guest.get(reader).text
@@ -313,7 +320,16 @@ def test_suggested_day_first_and_schedule_an_undated_item(
     add = plan + "/items/new"
     for name, day in [("Museum", "2027-04-10"), ("Picnic", ""), ("Walk", "2027-04-11")]:
         assert (
-            client.post(add, data=form(client.get(add)) | {"name": name, "day": day}).status_code
+            client.post(
+                add,
+                data=form(client.get(add))
+                | {
+                    "name": name,
+                    "day": day,
+                    "start_time": "12:00" if day else "",
+                    "end_time": "13:00" if day else "",
+                },
+            ).status_code
             == 303
         )
     send = reader + "/suggest"
@@ -326,12 +342,17 @@ def test_suggested_day_first_and_schedule_an_undated_item(
     links = BeautifulSoup(review.text, "html.parser").select('a[href*="item_id="]')
     assert "Walk" in links[0].get_text()
     picnic = str(next(a for a in links if "Picnic" in a.get_text())["href"])
-    draft = form(client.get(picnic)) | {"name": "Picnic", "day": "2027-04-11"}
+    draft = form(client.get(picnic)) | {
+        "name": "Picnic",
+        "day": "2027-04-11",
+        "start_time": "11:00",
+        "end_time": "12:00",
+    }
     assert client.post(picnic, data=draft).status_code == 303
     page = BeautifulSoup(guest.get(reader).text, "html.parser")
     assert not page.select_one("#unscheduled")
     sunday_items = page.select('[data-itinerary-day="2027-04-11"] .item h3')
-    # Moving the earlier picnic keeps its creation order among untimed items.
+    # The moved picnic belongs before the later walk.
     assert [item.get_text() for item in sunday_items] == ["Picnic", "Walk"]
 
 
@@ -342,7 +363,13 @@ def test_stop_suggestion_follows_move_and_survives_removal(
     saturday, sunday = "2027-04-10", "2027-04-11"
     add = plan + "/items/new"
     for day, place in [(saturday, "Inn"), (saturday, "Pier"), (sunday, "Cabin")]:
-        stop = {"name": "Breakfast", "place": place, "day": day}
+        stop = {
+            "name": "Breakfast",
+            "place": place,
+            "day": day,
+            "start_time": "09:00" if place == "Pier" else "08:00",
+            "end_time": "10:00" if place == "Pier" else "09:00",
+        }
         assert client.post(add, data=form(client.get(add)) | stop).status_code == 303
     send = reader + "/suggest"
     page = guest.get(send + "?day=" + saturday)
@@ -360,7 +387,13 @@ def test_stop_suggestion_follows_move_and_survives_removal(
     waiting = form(guest.get(send + "?day=" + saturday)) | {"item_id": target, "message": "Wait"}
     item = f"{plan}/items/{target}"
     edit = item + "/edit"
-    moved = {"name": "Brunch", "day": sunday, "place": "Dock", "start_time": "11:00"}
+    moved = {
+        "name": "Brunch",
+        "day": sunday,
+        "place": "Dock",
+        "start_time": "11:00",
+        "end_time": "12:00",
+    }
     assert client.post(edit, data=form(client.get(edit)) | moved).status_code == 303
     assert guest.post(send, data=draft).status_code == 303
     stale = guest.post(send, data=waiting)

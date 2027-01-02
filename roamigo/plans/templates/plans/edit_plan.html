@@ -12,7 +12,7 @@
       <p>Check what’s saved before reapplying your draft.</p>
       <h3>{{ plan.title }}</h3>
       <p>{{ date_span(plan) or 'No dates' }}</p>
-      <p class="notes">{{ plan.note or 'No shared note' }}</p>
+      <p class="notes">{{ plan.note or 'No trip overview' }}</p>
     </section>
   {% endif %}
   <form method="post" class="stack" data-save
@@ -25,29 +25,35 @@
     {% endif %}
     {{ field('title', 'Title', values.title, length=200, required=True) }}
     <details {% if plan or errors.get('start_date') or errors.get('end_date') or errors.get('note') %}open{% endif %}>
-      <summary>Dates and shared note</summary>
+      <summary>Dates and trip overview</summary>
       <div class="stack">
         <div class="row">
           {{ field('start_date', 'Start date', values.start_date, 'date') }}
           {{ field('end_date', 'End date', values.end_date, 'date') }}
         </div>
         <p class="muted">For one day, enter just a start date.</p>
-        {{ field('note', 'Shared note', values.note, 'textarea', length=4000) }}
+        {{ field('note', 'Trip overview', values.note, 'textarea', length=4000) }}
       </div>
     </details>
-    {% if stranded %}
+    {% if stranded or hidden_notes %}
       <section class="notice" role="alert">
-        <h2>These items fall outside the new dates</h2>
+        <h2>Outside the new dates</h2>
+        {% if stranded %}
         <ul>{% for item in stranded %}<li>{{ item.name }} · {{ item.day }}{% if item.start_time %} at {{ item.hours }}{% endif %}</li>{% endfor %}</ul>
         <p>Saving will move them to Unscheduled and clear their times.</p>
+        {% endif %}
+        {% if hidden_notes %}
+          <p>These day notes will be hidden until you restore their dates.</p>
+          <ul>{% for day in hidden_notes %}<li>{{ day.strftime('%A, %B') }} {{ day.day }}, {{ day.year }}</li>{% endfor %}</ul>
+        {% endif %}
         <input type="hidden" name="unschedule" value="{{ date_range }}">
       </section>
     {% endif %}
     <div class="actions">
-      <button class="button">{{ 'Move items and save' if stranded else 'Reapply changes' if conflict else 'Save changes' if plan else 'Create plan' }}</button>
+      <button class="button">{{ 'Move items and save' if stranded else 'Hide notes and save' if hidden_notes else 'Reapply changes' if conflict else 'Save changes' if plan else 'Create plan' }}</button>
       <a href="/plans{% if plan %}/{{ plan.id }}{{ day_query }}{% endif %}">{{ 'Discard draft' if conflict else 'Cancel' }}</a>
     </div>
   </form>
-  {% if plan %}<a href="/plans/{{ plan.id }}/delete">Delete plan</a>{% endif %}
+  {% if plan %}<a href="/plans/{{ plan.id }}/delete{{ day_query }}">Delete plan</a>{% endif %}
 </div>
 {% endblock %}

@@ -20,7 +20,7 @@ from roamigo.plans.service import (
     reserve_creation,
     save_item,
 )
-from roamigo.plans.views import editor_schedule, recover_item
+from roamigo.plans.views import day_query, editor_schedule, recover_item
 from roamigo.sharing.access import reader_plan
 from roamigo.suggestions.models import Idea
 from roamigo.ui import recover_draft, render
@@ -77,6 +77,7 @@ def compose_form(
         status_code=status,
         reader=True,
         plan_id=plan.id,
+        day_query=day_query(request, plan),
         title=plan.title,
         day=None if stale else day,
         stale=stale,
@@ -105,6 +106,7 @@ def send(request: Request, db: DB, plan_id: int, form: FormData) -> Response:
             status_code=403,
             reader=True,
             plan_id=plan.id,
+            day_query=day_query(request, plan),
             title=plan.title,
             closed=True,
             values=form,
@@ -129,7 +131,7 @@ def send(request: Request, db: DB, plan_id: int, form: FormData) -> Response:
             Idea.submission_id == draft.submission_id,
         )
     )
-    redirect = RedirectResponse(f"/read/{plan.id}?sent=1", 303)
+    redirect = RedirectResponse(f"/read/{plan.id}{day_query(request, plan, sent='1')}", 303)
     if receipt:
         if (receipt.message, receipt.author_id, receipt.day, receipt.submitted_item_id) != (
             draft.message,
@@ -211,6 +213,7 @@ def review_form(
         status_code=409 if conflict else 422 if errors else 200,
         plan=plan,
         idea=idea,
+        day_query=day_query(request, plan),
         schedule=editor_schedule(db, plan, item),
         item=item,
         choices=choices,
@@ -234,11 +237,11 @@ def review(
 
 
 @router.post("/plans/{plan_id}/ideas/{idea_id}/dismiss")
-def dismiss(db: DB, owner: Owner, plan_id: int, idea_id: int) -> Response:
+def dismiss(request: Request, db: DB, owner: Owner, plan_id: int, idea_id: int) -> Response:
     plan = owned_plan(db, owner.id, plan_id, lock=True)
     idea = find_idea(db, plan, idea_id, lock=True)
     idea.state = "dismissed"
-    redirect = RedirectResponse(f"/plans/{plan.id}?day=all", 303)
+    redirect = RedirectResponse(f"/plans/{plan.id}{day_query(request, plan) or '?day=all'}", 303)
     db.commit()
     return redirect
 
@@ -254,7 +257,7 @@ def adopt(
     item_id: int | None = None,
 ) -> Response:
     plan = owned_plan(db, owner.id, plan_id, lock=True)
-    redirect = RedirectResponse(f"/plans/{plan.id}?day=all", 303)
+    redirect = RedirectResponse(f"/plans/{plan.id}{day_query(request, plan) or '?day=all'}", 303)
     errors: dict[str, str] = {}
     try:
         draft = ItemInput.model_validate(form)

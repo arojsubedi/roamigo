@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from 'plans/fields.html' import field with context %}
-{% block back_link %}{{ back('/read/' ~ plan_id) }}{% endblock %}
+{% block back_link %}{{ back('/read/' ~ plan_id ~ day_query) }}{% endblock %}
 {% block title %}Suggest an idea · {{ title }}{% endblock %}
 {% block content %}
 <section class="narrow stack">
@@ -18,7 +18,7 @@
     <p role="alert" class="notice">That day is no longer in the plan. You can send your idea for the whole plan instead.</p>
   {% endif %}
   <p>Only the organizer will see your suggestion and your name, {{ request.state.account.full_name }}.</p>
-  <form method="post" action="/read/{{ plan_id }}/suggest" class="stack" data-save data-editor data-source="/read/{{ plan_id }}">
+  <form method="post" action="/read/{{ plan_id }}/suggest{{ day_query }}" class="stack" data-save data-editor data-source="/read/{{ plan_id }}">
     {{ csrf_input(request) }}
     <input type="hidden" name="day" value="{{ day or '' }}">
     <input type="hidden" name="submission_id" value="{{ values.submission_id }}">
@@ -49,7 +49,7 @@
     {{ field('message', 'Your idea', values.get('message'), 'textarea', length=200, required=True) }}
     <div class="actions">
       <button class="button">{{ 'Send for the whole plan' if stale else 'Send suggestion' }}</button>
-      <a href="/read/{{ plan_id }}">Cancel</a>
+      <a href="/read/{{ plan_id }}{{ day_query }}">Cancel</a>
     </div>
   </form>
   {% endif %}

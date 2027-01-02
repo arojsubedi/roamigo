@@ -13,7 +13,7 @@ from roamigo.plans.models import Plan
 from roamigo.plans.service import clear_archive, owned_plan
 from roamigo.plans.views import day_query, render_plan
 from roamigo.questions.views import shared_questions
-from roamigo.sharing.access import exchange, link, reader_plan
+from roamigo.sharing.access import exchange, link, reader_plan, remember_view
 from roamigo.sharing.models import Membership, Share, ShareChange
 from roamigo.ui import render
 
@@ -65,7 +65,7 @@ def manage(
         plan=plan,
         share=share,
         permissions=permissions(share),
-        url=link(request, share) if share and share.active else None,
+        url=link(request, share) + day_query(request, plan) if share and share.active else None,
         submission_id=uuid4(),
     )
 
@@ -235,7 +235,7 @@ def join(
         raise HTTPException(404)
     membership = db.get(Membership, (participant.id, plan.id))
     if membership and membership.status == "joined":
-        return RedirectResponse(f"/read/{plan.id}", 303)
+        return RedirectResponse(f"/read/{plan.id}{day_query(request, plan)}", 303)
     session = request.state.session
     if membership:
         if membership.status != "invited":
@@ -274,11 +274,16 @@ def join(
     else:
         db.add(Membership(account_id=participant.id, plan_id=plan.id, status="joined"))
     db.commit()
-    return RedirectResponse(f"/read/{plan.id}", 303)
+    return RedirectResponse(f"/read/{plan.id}{day_query(request, plan)}", 303)
 
 
 @router.get("/read/{plan_id}")
 def read(request: Request, plan_id: int, db: DB) -> Response:
+    if request.state.session.account_id is None:
+        return remember_view(request, db, plan_id)
+    plan = db.get(Plan, plan_id)
+    if plan and plan.owner_id == request.state.session.account_id:
+        return RedirectResponse(f"/plans/{plan.id}{day_query(request, plan)}", 303)
     plan, share = reader_plan(request, db, plan_id)
     return render_plan(
         request,

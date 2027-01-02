@@ -1,14 +1,11 @@
 {% extends 'base.html' %}
-{% set heading = 'Edit item' if item else 'Add an item' %}
-{% if fixed_day and 'gap' in request.query_params %}{% set day_query = day_query ~ '&view=timeline' %}{% endif %}
-{% block back_link %}{{ back('/plans/' ~ plan.id ~ day_query) }}{% endblock %}
-{% block title %}{{ heading }}{% endblock %}
+{% set heading = 'Edit ' ~ item.name if item else 'Add activity' %}
+{% set destination = '/plans/' ~ plan.id ~ day_query %}
+{% block back_link %}{{ back(destination, plan.title) }}{% endblock %}
+{% block title %}{{ heading }} · {{ plan.title }}{% endblock %}
 {% block content %}
 <div class="item-editor stack">
-  <header>
-    <p class="eyebrow">{{ plan.title }}</p>
-    <h1>{{ heading }}</h1>
-  </header>
+  <h1>{{ heading }}</h1>
   {% include 'plans/item_conflict.html' %}
   <form id="item-editor" class="editor-layout"{% if request.method == "POST" %} data-draft{% endif %} method="post" data-editor data-source="/plans/{{ plan.id }}" data-save>
     {{ csrf_input(request) }}
@@ -17,26 +14,32 @@
     <div class="stack">
       {% if gap_unavailable %}
         <p role="alert" class="notice">That gap has changed. Check the latest schedule and choose a time.</p>
-      {% elif request.method == 'GET' and (request.query_params.get('added') == '1' or request.query_params.get('removed') == '1') %}
-        <p class="saved-item" role="status">{{ 'Item removed.' if request.query_params.get('removed') else 'Item added. Ready for the next one.' }}</p>
       {% endif %}
       {% include 'plans/item_fields.html' %}
-      <div class="actions">
-        <button class="button">{{ 'Reapply changes' if conflict else 'Save changes' if item else 'Add item' }}</button>
-        {% if not item and not conflict %}<button class="button secondary" name="after_save" value="another">Save and add another</button>{% endif %}
-        <a href="/plans/{{ plan.id }}{{ day_query }}">{{ 'Discard draft' if conflict else 'Cancel' }}</a>
+      <div class="save-controls">
+        {% if not item and not conflict %}
+          <label class="repeat"><input type="checkbox" name="after_save" value="another" {% if repeat %}checked{% endif %}> Keep adding activities</label>
+        {% endif %}
+        <div class="actions">
+          <button class="button">{{ 'Reapply changes' if conflict else 'Save changes' if item else 'Add activity' }}</button>
+          <a href="{{ destination }}">{{ 'Discard draft' if conflict else 'Cancel' }}</a>
+        </div>
       </div>
+      {% if request.method == 'GET' and repeat %}
+        <span class="saved-item" role="status">Activity added. Ready for the next one.</span>
+      {% endif %}
     </div>
     {% include 'plans/schedule.html' %}
   </form>
   {% if item %}
     <details class="remove-item">
-      <summary>Remove item</summary>
-      <form class="actions" action="/plans/{{ plan.id }}/items/{{ item.id }}/delete" method="post" data-save>
+      <summary>Remove activity</summary>
+      <form class="actions" action="/plans/{{ plan.id }}/items/{{ item.id }}/delete{{ day_query }}" method="post" data-save>
         {{ csrf_input(request) }}
         <input type="hidden" name="revision" value="{{ plan.revision }}">
-        <p>Remove “{{ item.name }}” from the plan for everyone?</p>
-        <button name="after_remove" value="editor" class="button danger">Confirm removal</button>
+        <p>Remove “{{ item.name }}”{% if item.day %} on {{ item.day.strftime('%A, %B') }} {{ item.day.day }}{% if item.hours %} at {{ item.hours }}{% endif %}{% endif %} from the plan for everyone?</p>
+        <button class="text-button" type="button" hidden data-cancel-remove>Cancel</button>
+        <button class="button danger">Confirm removal</button>
       </form>
     </details>
   {% endif %}

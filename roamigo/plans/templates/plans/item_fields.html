@@ -17,10 +17,11 @@
 {% endif %}
 {{ field('name', 'Name', values.name, length=200, required=True) }}
 {% if dated %}
+  {% if gap %}<p class="muted">Available from {{ gap.start }} to {{ gap.end }} · {{ gap.duration }}</p>{% endif %}
   <div class="time-context"{% if item and item.day %} data-clear-times{% endif %}>
     <div class="row clock-fields">
-      {{ field('start_time', 'Start time', values.start_time, 'time', error_id='clock-error') }}
-      {{ field('end_time', 'End time (optional)', values.end_time, 'time', error_id='clock-error') }}
+      {{ field('start_time', 'Start time', values.start_time, 'time', error_id='clock-error', required=fixed_day is defined and fixed_day) }}
+      {{ field('end_time', 'End time', values.end_time, 'time', error_id='clock-error', required=fixed_day is defined and fixed_day) }}
     </div>
     {% set issue = errors.start_time or errors.end_time %}
     <div id="clock-error" class="clock-error" aria-live="polite"{% if issue %} role="alert"{% endif %}>{{ issue or '' }}</div>

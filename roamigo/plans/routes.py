@@ -1,3 +1,4 @@
+from datetime import date
 from typing import Annotated, Literal
 from uuid import uuid4
 
@@ -7,15 +8,16 @@ from pydantic import ValidationError
 from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 
-from roamigo.accounts.auth import Owner
+from roamigo.accounts.auth import Owner, require_profile
 from roamigo.db import DB
 from roamigo.questions.views import owner_questions
+from roamigo.sharing.access import remember_view
 from roamigo.sharing.models import Membership
 from roamigo.suggestions.routes import owner_ideas
 from roamigo.ui import recover_draft, render
 
-from .forms import FormData, ItemInput, PlanInput, field_errors
-from .models import Item, Plan, PlanArchive
+from .forms import FormData, ItemInput, NoteInput, PlanInput, field_errors
+from .models import DayNote, Item, Plan, PlanArchive
 from .service import (
     CalendarError,
     ChangedSubmission,
@@ -28,8 +30,10 @@ from .service import (
     save_item,
 )
 from .views import (
+    day_notes,
     day_query,
     editor_schedule,
+    focused_day,
     gaps_before,
     plan_previews,
     recover_item,
@@ -109,8 +113,18 @@ def new_plan(request: Request, db: DB, owner: Owner, values: FormData) -> Respon
 
 
 @router.get("/{plan_id}")
-def detail(request: Request, db: DB, owner: Owner, plan_id: int) -> Response:
-    plan = owned_plan(db, owner.id, plan_id)
+def detail(request: Request, db: DB, plan_id: int) -> Response:
+    if request.state.session.account_id is None:
+        return remember_view(request, db, plan_id)
+    owner = require_profile(request, db)
+    plan = db.get(Plan, plan_id)
+    if plan is None:
+        raise HTTPException(404)
+    if plan.owner_id != owner.id:
+        membership = db.get(Membership, (owner.id, plan_id))
+        if not membership or membership.status != "joined":
+            raise HTTPException(404)
+        return RedirectResponse(f"/read/{plan.id}{day_query(request, plan)}", 303)
     return render_plan(
         request, db, plan, ideas=owner_ideas(db, plan), **owner_questions(db, plan_id)
     )
@@ -133,6 +147,7 @@ def plan_form(
         *,
         conflict: bool = False,
         stranded: list[Item] | None = None,
+        hidden_notes: list[date] | None = None,
         date_range: str = "",
     ) -> Response:
         return render(
@@ -146,6 +161,7 @@ def plan_form(
             errors=errors or {},
             conflict=conflict,
             stranded=stranded,
+            hidden_notes=hidden_notes,
             date_range=date_range,
         )
 
@@ -173,7 +189,7 @@ def plan_form(
                     "Title": values["title"],
                     "Start date": values.get("start_date", ""),
                     "End date": values.get("end_date", ""),
-                    "Shared note": values.get("note", ""),
+                    "Trip overview": values.get("note", ""),
                 },
             )
         if replay:
@@ -185,8 +201,13 @@ def plan_form(
     else:
         stranded = affected_items(db, plan, draft)
         date_range = f"{draft.start_date}/{draft.end_date}"
-        if stranded and values.get("unschedule") != date_range:
-            return editor(stranded=stranded, date_range=date_range)
+        hidden_notes = [
+            d
+            for d in day_notes(db, plan)
+            if not (draft.start_date and draft.end_date and draft.start_date <= d <= draft.end_date)
+        ]
+        if (stranded or hidden_notes) and values.get("unschedule") != date_range:
+            return editor(stranded=stranded, hidden_notes=hidden_notes, date_range=date_range)
         for item in stranded:
             item.day = None
             item.start_time = item.end_time = None
@@ -196,6 +217,53 @@ def plan_form(
     destination = f"/plans/{plan.id}{day_query(request, plan)}"
     db.commit()
     return RedirectResponse(destination, 303)
+
+
+@router.get("/{plan_id}/notes/{day}")
+@router.post("/{plan_id}/notes/{day}")
+def edit_note(
+    request: Request, db: DB, owner: Owner, plan_id: int, day: date, values: FormData
+) -> Response:
+    posting = request.method == "POST"
+    plan = owned_plan(db, owner.id, plan_id, lock=posting)
+    if not plan.in_range(day):
+        if posting:
+            return recover_draft(
+                request, plan.id, {"Day": day.isoformat(), "Day note": values.get("note", "")}
+            )
+        raise HTTPException(404)
+    note = db.get(DayNote, (plan.id, day))
+    destination = f"/plans/{plan.id}{day_query(request, plan)}#day-{day}"
+    conflict = posting and values.get("revision") != str(plan.revision)
+    errors = {}
+    if posting and not conflict:
+        try:
+            draft = NoteInput.model_validate(values)
+        except ValidationError as exc:
+            errors = field_errors(exc)
+        else:
+            if note and not draft.note:
+                db.delete(note)
+            elif note:
+                note.note = draft.note
+            elif draft.note:
+                db.add(DayNote(plan_id=plan.id, day=day, note=draft.note))
+            plan.touch()
+            db.commit()
+            return RedirectResponse(destination, 303)
+    saved = note.note if note else ""
+    return render(
+        request,
+        "plans/day_note.html",
+        409 if conflict else 422 if errors else 200,
+        plan=plan,
+        day=day,
+        destination=destination,
+        conflict=conflict,
+        errors=errors,
+        saved=saved,
+        value=values.get("note", "") if posting else saved,
+    )
 
 
 @router.get("/{plan_id}/items/new")
@@ -244,8 +312,13 @@ def item_form(
             request,
             "plans/edit_item.html",
             gaps=gaps,
+            gap=gap,
+            repeat=values.get("after_save") == "another"
+            if request.method == "POST"
+            else request.query_params.get("added") == "1",
             gap_unavailable=bool(requested_gap and not gap),
             fixed_day=fixed_day,
+            selected=focused_day(request, plan),
             schedule=schedule,
             day_query=day_query(request, plan),
             status_code=409 if stale else 422 if errors else 200,
@@ -266,13 +339,17 @@ def item_form(
     except ValidationError as exc:
         return editor(field_errors(exc))
 
-    destination = f"/plans/{plan.id}?day={draft.day or 'all'}"
-    if fixed_day and "gap" in request.query_params:
-        destination += "&view=timeline"
+    query = day_query(request, plan)
+    destination = f"/plans/{plan.id}{query}"
+    repeat = item is None and values.get("after_save") == "another"
     if item is None:
-        if values.get("after_save") == "another" and (not draft.day or plan.in_range(draft.day)):
-            query = f"&day={draft.day}" if draft.day else ""
-            destination = f"/plans/{plan.id}/items/new?added=1{query}"
+        if repeat:
+            params = {"added": "1"}
+            if draft.day:
+                params["day"] = draft.day.isoformat()
+                if not focused_day(request, plan):
+                    params["from"] = "all"
+            destination = f"/plans/{plan.id}/items/new{day_query(request, plan, **params)}"
         try:
             _, replay = reserve_creation(
                 db, plan.owner_id, values.get("submission_id", ""), draft, plan
@@ -285,11 +362,18 @@ def item_form(
         return editor()
     try:
         if item is None:
-            add_item(db, plan, draft)
+            item = add_item(db, plan, draft)
         else:
             save_item(db, plan, item, draft)
     except CalendarError as exc:
         return editor({exc.field: str(exc)})
+    if not repeat:
+        db.flush()
+        # Moving an activity from a focused day follows it to its new date.
+        focus = {"saved": str(item.id)}
+        if focused_day(request, plan):
+            focus["day"] = item.day.isoformat() if item.day else "all"
+        destination = f"/plans/{plan.id}{day_query(request, plan, **focus)}"
     db.commit()
     return RedirectResponse(destination, 303)
 
@@ -324,13 +408,13 @@ def confirm_delete(
             status_code=409 if stale else 200,
             plan=plan,
             item=item,
+            day_query=day_query(request, plan),
             conflict=stale,
         )
     if item:
-        destination = f"/plans/{plan.id}?day={item.day or 'all'}"
-        if values.get("after_remove") == "editor":
-            query = f"&day={item.day}" if item.day else ""
-            destination = f"/plans/{plan.id}/items/new?removed=1{query}"
+        destination = (
+            f"/plans/{plan.id}{day_query(request, plan, removed=str(item.day or 'unscheduled'))}"
+        )
         db.delete(item)
         plan.touch()
     else:

@@ -1,8 +1,8 @@
-{% from 'plans/fields.html' import opening %}
+{% from 'plans/fields.html' import opening, fixed_query with context %}
 {% set chosen = fixed_day or values.day or '' %}
 {% for date, stops in schedule.items() %}
   <details open class="schedule-preview" data-schedule="{{ date or '' }}"{% if (date or '')|string != chosen|string %} hidden{% endif %}>
-    <summary>{{ 'Already planned' if date or not plan.start_date else 'Unscheduled' }}</summary>
+    <summary>{% if date %}{{ date.strftime('%A, %B') }} {{ date.day }} · Schedule{% else %}Unscheduled activities{% endif %}</summary>
     {% if date and not fixed_day %}<noscript>{{ date.strftime('%A, %B') }} {{ date.day }}</noscript>{% endif %}
     <ul{% if stops|length > 3 %} tabindex="0" aria-label="Scheduled items"{% endif %}>
       {% for stop in stops %}
@@ -16,9 +16,9 @@
             <span>{{ stop.hours or 'Time open' }}</span>
             {% if stop.duration %}<small>{{ stop.duration }}</small>{% endif %}
             {% if current %}
-              <b>{{ stop.name }} <small>Editing</small></b>
+              <b>{{ stop.name }}<span class="sr-only"> (current activity)</span></b>
             {% elif gaps is defined %}
-              <a href="/plans/{{ plan.id }}/items/{{ stop.id }}/edit{% if date %}?day={{ date }}{% endif %}" aria-label="Edit {{ stop.name }}"><strong>{{ stop.name }}</strong></a>
+              <a href="/plans/{{ plan.id }}/items/{{ stop.id }}/edit{{ day_query }}" aria-label="Edit {{ stop.name }}"><strong>{{ stop.name }}</strong></a>
             {% else %}
               <strong>{{ stop.name }}</strong>
             {% endif %}
@@ -27,7 +27,10 @@
       {% endfor %}
     </ul>
     {% if item and gaps is defined %}
-      <a class="text-button day-add" href="/plans/{{ plan.id }}/items/new{% if date %}?day={{ date }}{% endif %}">{{ icon('plus') }} Add another item</a>
+      <a class="text-button day-add" href="/plans/{{ plan.id }}/items/new{{ fixed_query(date) }}">{{ icon('plus') }} Add activity</a>
     {% endif %}
   </details>
 {% endfor %}
+{% if plan.start_date %}
+  <p class="muted empty-schedule" data-empty-schedule {% if not chosen or chosen in schedule %}hidden{% endif %}>No activities scheduled for this date.</p>
+{% endif %}

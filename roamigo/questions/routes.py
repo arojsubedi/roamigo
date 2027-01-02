@@ -10,6 +10,7 @@ from roamigo.accounts.auth import Owner, limit
 from roamigo.db import DB
 from roamigo.plans.forms import Fields, FormData, field_errors
 from roamigo.plans.service import owned_plan
+from roamigo.plans.views import day_query
 from roamigo.sharing.access import reader_plan
 from roamigo.ui import recover_draft, render
 
@@ -40,6 +41,7 @@ def ask(request: Request, db: DB, plan_id: int, form: FormData) -> Response:
             request,
             "questions/ask.html",
             status,
+            day_query=day_query(request, plan),
             reader=True,
             title=plan.title,
             plan_id=plan_id,
@@ -60,7 +62,7 @@ def ask(request: Request, db: DB, plan_id: int, form: FormData) -> Response:
             raise HTTPException(422) from None
         return editor(422, errors)
 
-    redirect = RedirectResponse(f"/read/{plan.id}?asked=1", 303)
+    redirect = RedirectResponse(f"/read/{plan.id}{day_query(request, plan, asked='1')}", 303)
     receipt = db.scalar(
         select(Question).where(
             Question.plan_id == plan_id,
@@ -103,6 +105,7 @@ def review(
             request,
             "questions/review.html",
             status,
+            day_query=day_query(request, plan),
             plan=plan,
             question=question,
             values=form,
@@ -116,7 +119,7 @@ def review(
     if not posting:
         return editor()
 
-    destination = RedirectResponse(f"/plans/{plan.id}#questions", 303)
+    destination = RedirectResponse(f"/plans/{plan.id}{day_query(request, plan)}#questions", 303)
     action = form.get("action")
     if action == "publish":
         if not question.answered_at and form.get("revision") != str(plan.revision):

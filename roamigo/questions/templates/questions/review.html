@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 {% from 'plans/fields.html' import field with context %}
-{% block back_link %}{{ back('/plans/' ~ plan.id ~ '#questions', 'Back to questions') }}{% endblock %}
+{% block back_link %}{{ back('/plans/' ~ plan.id ~ day_query ~ '#questions', 'Back to questions') }}{% endblock %}
 {% block title %}Review question · {{ plan.title }}{% endblock %}
 {% block content %}
 <section class="narrow stack">
@@ -27,7 +27,7 @@
         <p>Withdrawing removes this question and answer from the shared plan.</p>
         <div class="actions">
           <button class="button danger" name="action" value="withdraw">Withdraw answer</button>
-          <a href="/plans/{{ plan.id }}#questions">Cancel</a>
+          <a href="/plans/{{ plan.id }}{{ day_query }}#questions">Cancel</a>
         </div>
       {% else %}
         {% if conflict %}
@@ -37,7 +37,7 @@
         {{ field('answer', 'Your answer', values.answer, 'textarea', length=1000, required=True) }}
         <div class="actions">
           <button class="button" name="action" value="publish">Publish answer</button>
-          <a href="/plans/{{ plan.id }}#questions">Cancel</a>
+          <a href="/plans/{{ plan.id }}{{ day_query }}#questions">Cancel</a>
         </div>
       {% endif %}
     </form>

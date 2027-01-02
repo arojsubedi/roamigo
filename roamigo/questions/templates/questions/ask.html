@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 {% from 'plans/fields.html' import field with context %}
-{% block back_link %}{{ back('/read/' ~ plan_id) }}{% endblock %}
+{% block back_link %}{{ back('/read/' ~ plan_id ~ day_query) }}{% endblock %}
 {% block title %}Ask a question · {{ title }}{% endblock %}
 {% block content %}
 <section class="narrow stack" data-editor data-source="/read/{{ plan_id }}">
@@ -17,7 +17,7 @@
       {{ field('message', 'Your question', values.get('message'), 'textarea', length=500, required=True) }}
       <div class="actions">
         <button class="button">Send question</button>
-        <a href="/read/{{ plan_id }}">Cancel</a>
+        <a href="/read/{{ plan_id }}{{ day_query }}">Cancel</a>
       </div>
     </form>
   {% endif %}

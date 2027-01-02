@@ -110,85 +110,211 @@ function installSharing() {
 
 installSharing();
 
-function showTimeline(itinerary, enabled) {
-  const control = itinerary.querySelector("[data-timeline]");
-  if (!control) return;
-  control.hidden = false;
-  control.setAttribute("aria-pressed", String(enabled));
-  itinerary.classList.toggle("timeline", enabled);
+const planKey = "itinerary:" + location.pathname;
+let layout = {};
+try {
+  layout = JSON.parse(sessionStorage.getItem(planKey)) || {};
+} catch { /* Storage can be disabled. Navigation still uses real links. */ }
+
+function rememberLayout() {
+  try { sessionStorage.setItem(planKey, JSON.stringify(layout)); } catch { /* optional */ }
+}
+
+function setExpanded(section, open) {
+  section.querySelector("[data-collapse]")?.setAttribute("aria-expanded", String(open));
+  section.querySelector(".day-body").hidden = !open;
+}
+
+function updateItinerary(root) {
+  const url = new URL(location.href);
+  const timeline = url.searchParams.get("view") === "timeline";
+  const dates = [...root.querySelectorAll(".date-strip a")];
+  const index = dates.findIndex(a => a.dataset.dayFilter === url.searchParams.get("day"));
+  const day = dates[index]?.dataset.dayFilter;
+  root.classList.toggle("timeline", timeline);
+  const sections = root.querySelectorAll("[data-itinerary-day]");
+  sections.forEach((section, i) => {
+    const date = section.dataset.itineraryDay;
+    section.hidden = !!day && day !== date;
+    const heading = section.querySelector("[data-focus-day]");
+    if (heading) {
+      heading.hidden = !!day;
+      section.querySelector("[data-heading-date]").hidden = !day;
+    }
+    const toggle = section.querySelector("[data-collapse]");
+    if (toggle) toggle.hidden = !!day;
+    setExpanded(section, !!day || (layout.days?.[date] ?? (sections.length <= 7 || i === 0)));
+  });
+  const unscheduled = root.querySelector("#unscheduled");
+  if (unscheduled) unscheduled.hidden = !!day;
+  for (const action of root.querySelectorAll("[data-overview-only]")) {
+    action.hidden = !!day || !dates.length;
+  }
+
+  for (const step of root.querySelectorAll("[data-step]")) {
+    step.hidden = false;
+    step.disabled = !!day && !dates[index + Number(step.dataset.step)];
+    const direction = Number(step.dataset.step) < 0 ? "Previous" : "Next";
+    step.setAttribute("aria-label", direction + (day ? " day" : " dates"));
+  }
+  // Keep real hrefs current for keyboard, copy-link and open-in-new-tab.
+  for (const link of root.querySelectorAll("[data-day-filter], [data-view], [data-focus-day], [data-keep-day], [data-fixed-date]")) {
+    const field = link.matches("form") ? "action" : "href";
+    const target = new URL(link.getAttribute(field), location.href);
+    target.searchParams.delete("view");
+    const {dayFilter, view, focusDay, fixedDate} = link.dataset;
+    const date = fixedDate ?? focusDay ?? dayFilter ?? day;
+    const mode = view || (timeline ? "timeline" : "list");
+    if (date) target.searchParams.set("day", date);
+    else target.searchParams.delete("day");
+    if (fixedDate && !day) target.searchParams.set("from", "all");
+    else target.searchParams.delete("from");
+    if (mode === "timeline") target.searchParams.set("view", mode);
+    link.setAttribute(field, target.pathname + target.search + target.hash);
+    if (link.matches(".day-nav a, [data-view]")) {
+      const active = view ? timeline === (view === "timeline") : dayFilter === (day || "all");
+      if (active) link.setAttribute("aria-current", "page");
+      else link.removeAttribute("aria-current");
+    }
+  }
+  sizeDates(root);
+}
+
+function sizeDates(root) {
+  const strip = root.querySelector(".date-strip");
+  if (!strip) return;
+  const nav = strip.parentElement;
+  const current = strip.querySelector("[aria-current]");
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+  const width = rem * (matchMedia("(max-width: 39.99rem)").matches ? 3.8 : 7);
+  const fullWidth = nav.clientWidth - nav.firstElementChild.offsetWidth;
+  const count = strip.childElementCount;
+  const showSteps = count * width > fullWidth && fullWidth >= width + 5.5 * rem;
+  for (const step of nav.querySelectorAll("[data-step]")) step.hidden = !showSteps;
+  const columns = Math.max(1, Math.min(count, Math.floor(strip.clientWidth / width)));
+  strip.style.setProperty("--column", (100 / columns) + "%");
+  if (current) {
+    strip.scrollLeft = current.offsetLeft - Math.floor((columns - 1) / 2) * current.offsetWidth;
+  }
+  updateStepButtons(strip);
+}
+
+function updateStepButtons(strip) {
+  if (strip.querySelector("[aria-current]")) return;
+  strip.previousElementSibling.disabled = strip.scrollLeft < 1;
+  strip.nextElementSibling.disabled = strip.scrollWidth - strip.scrollLeft - strip.clientWidth < 1;
+}
+
+function feedback(message) {
+  const status = main.querySelector("#status");
+  status.classList.add("confirmation");
+  status.textContent = message;
+  setTimeout(() => {
+    if (status.textContent === message) status.textContent = "";
+    status.classList.remove("confirmation");
+  }, 3200);
+}
+
+function restoreItinerary(root) {
+  updateItinerary(root);
+  const url = new URL(location.href);
+  const params = url.searchParams;
+  const saved = params.get("saved");
+  const removed = params.get("removed");
+  const returning = layout.returnTo;
+  delete layout.returnTo;
+  rememberLayout();
+  const result = saved ? document.getElementById("item-" + saved) : null;
+  const neighbor = removed && returning?.neighbor && document.getElementById(returning.neighbor);
+  const fallback = removed === "unscheduled" ? "unscheduled" : "day-" + removed;
+  const target = result || neighbor || document.getElementById(removed ? fallback : url.hash.slice(1));
+  const section = target?.closest("[data-itinerary-day]");
+  if (section) {
+    setExpanded(section, true);
+    (layout.days ??= {})[section.dataset.itineraryDay] = true;
+    rememberLayout();
+  }
+  if (target) {
+    const focus = target.querySelector(".edit-stop, h2") || target;
+    focus.focus({preventScroll: true});
+    target.scrollIntoView({block: result || neighbor ? "center" : "start"});
+    if (result) {
+      result.classList.add("just-saved");
+      setTimeout(() => result.classList.remove("just-saved"), 2200);
+    }
+  } else if (returning && returning.query === url.search && !url.hash) {
+    window.scrollTo(0, returning.y);
+    document.getElementById(returning.item)?.querySelector(".edit-stop")?.focus({preventScroll:true});
+  }
+  if (removed) feedback("Activity removed.");
+  const confirmation = main.querySelector("#status").textContent;
+  if (confirmation && !removed) feedback(confirmation);
+  for (const key of ["saved", "removed", "sent", "asked"]) params.delete(key);
+  if (params.get("day") === "all") params.delete("day");
+  history.replaceState(history.state, "", url);
 }
 
 const itineraryView = main.querySelector("[data-itinerary]");
 if (itineraryView) {
-  const url = new URL(location.href);
-  showTimeline(itineraryView, url.searchParams.get("view") === "timeline");
-}
-
-function showItineraryDay(itinerary) {
-  const filters = [...itinerary.querySelectorAll("[data-day-filter]")];
-  if (!filters.length) return;
-
-  const requested = new URLSearchParams(location.search).get("day");
-  const picker = itinerary.querySelector("[data-jump]");
-  const day = (picker
-    ? [...picker.options].find(option => option.value === requested)?.value
-    : filters.find(link => link.dataset.dayFilter === requested)?.dataset.dayFilter) || "all";
-  if (picker) picker.value = day;
-  const allDays = day === "all";
-  for (const link of filters) {
-    if (link.dataset.dayFilter === day) link.setAttribute("aria-current", "page");
-    else link.removeAttribute("aria-current");
-  }
-  for (const section of itinerary.querySelectorAll("[data-itinerary-day]")) {
-    section.hidden = !allDays && section.dataset.itineraryDay !== day;
-  }
-  for (const action of itinerary.querySelectorAll("[data-overview-only]")) {
-    action.hidden = !allDays;
-  }
-  for (const message of itinerary.querySelectorAll("[data-day-only]")) {
-    message.hidden = allDays;
-  }
-
-  for (const action of itinerary.querySelectorAll("[data-keep-day]")) {
-    const url = new URL(action.getAttribute("href"), location.href);
-    if (allDays) url.searchParams.delete("day");
-    else url.searchParams.set("day", day);
-    action.setAttribute("href", url.pathname + url.search);
-  }
+  restoreItinerary(itineraryView);
+  // Text zoom and late font loading can resize the strip without a window resize.
+  new ResizeObserver(() => sizeDates(main)).observe(main);
+  main.addEventListener("scroll", event => {
+    if (event.target.matches?.(".date-strip")) updateStepButtons(event.target);
+  }, true);
 }
 
 main.addEventListener("click", event => {
-  const control = event.target.closest("[data-timeline]");
-  if (control) {
-    showTimeline(control.closest("[data-itinerary]"), control.getAttribute("aria-pressed") !== "true");
+  const root = event.target.closest("[data-itinerary]");
+  if (!root || event.defaultPrevented || event.button !== 0 ||
+      event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  const toggle = event.target.closest("[data-collapse]");
+  if (toggle) {
+    const section = toggle.closest("section");
+    const open = toggle.getAttribute("aria-expanded") !== "true";
+    (layout.days ??= {})[section.dataset.itineraryDay] = open;
+    setExpanded(section, open);
+    rememberLayout();
     return;
   }
-  const link = event.target.closest("a[data-day-filter]");
-  if (!link || event.defaultPrevented || event.button !== 0 ||
-      event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-  event.preventDefault();
-  selectDay(link, link.dataset.dayFilter);
-});
-
-function selectDay(control, day) {
-  const url = new URL(location.href);
-  url.searchParams.set("day", day);
-  if (url.href !== location.href) history.pushState(null, "", url);
-  showItineraryDay(control.closest("[data-itinerary]"));
-  const nav = control.closest(".long-trip");
-  if (nav) {
-    // A sticky picker can be far below its original position in All days.
-    nav.nextElementSibling.scrollIntoView({block: "start"});
+  const step = event.target.closest("[data-step]");
+  if (step) {
+    const strip = root.querySelector(".date-strip");
+    const current = strip.querySelector("[aria-current]");
+    const forward = Number(step.dataset.step) > 0;
+    if (current) (forward ? current.nextElementSibling : current.previousElementSibling)?.click();
+    else strip.scrollBy(Number(step.dataset.step) * strip.clientWidth, 0);
+    return;
   }
-}
-
-main.addEventListener("change", event => {
-  if (event.target.matches("[data-jump]")) selectDay(event.target, event.target.value);
+  const link = event.target.closest("a");
+  if (!link) return;
+  if (!link.matches("[data-day-filter], [data-view], [data-focus-day]")) {
+    if (!link.hash) {
+      const row = link.closest(".item");
+      const rows = [...(row?.parentElement.querySelectorAll(".item") || [])];
+      const index = rows.indexOf(row);
+      layout.returnTo = {y: scrollY, query: location.search, item: row?.id,
+        neighbor: (rows[index+1] || rows[index-1])?.id};
+      rememberLayout();
+    }
+    return;
+  }
+  event.preventDefault();
+  if (link.href !== location.href) history.pushState(null, "", link.href);
+  updateItinerary(root);
+  if (link.hash) document.getElementById(link.hash.slice(1))?.scrollIntoView();
+  else if (!link.dataset.view) {
+    const selected = root.querySelector(".date-strip [aria-current]");
+    if (link.dataset.focusDay) selected?.focus({preventScroll:true});
+    if (root.querySelector(".day-nav")?.getBoundingClientRect().top <= 1 || link.dataset.focusDay) {
+      root.querySelector(".agenda").scrollIntoView({block:"start"});
+    }
+  }
 });
 
 window.addEventListener("popstate", () => {
-  const itinerary = main.querySelector("[data-itinerary]");
-  if (itinerary) showItineraryDay(itinerary);
+  const root = main.querySelector("[data-itinerary]");
+  if (root) updateItinerary(root);
 });
 
 // The inclusive end date is a calendar day, regardless of the server's timezone.
@@ -229,17 +355,16 @@ function continueAdding() {
   if (!main.querySelector(".saved-item")) return;
   const url = new URL(location.href);
   url.searchParams.delete("added");
-  url.searchParams.delete("removed");
+  feedback("Activity added. Ready for the next one.");
+  main.querySelector(".saved-item").remove();
   history.replaceState(history.state, "", url);
   main.querySelector("#name").focus();
 }
 continueAdding();
 
 // Submission confirmations belong to this visit, not later reloads or tab checks.
-if (main.querySelector("article [role=status], [data-permissions] [role=status]")) {
+if (main.querySelector("[data-permissions] [role=status]")) {
   const url = new URL(location.href);
-  url.searchParams.delete("asked");
-  url.searchParams.delete("sent");
   url.searchParams.delete("invited");
   history.replaceState(history.state, "", url);
 }
@@ -258,7 +383,7 @@ function showResponse(doc) {
   main.replaceChildren(...doc.querySelector("main").childNodes);
   installSharing();
   installSchedule();
-  focusFeedback(true);
+  if (!main.querySelector(".saved-item")) focusFeedback(true);
 }
 
 function focusFeedback(includeHeading = false) {
@@ -294,6 +419,14 @@ function clearPrivateView(response) {
   location.replace(response.redirected || response.status === 401 ? "/" : location.href);
 }
 
+// Compare server content independently of selection, expanded days and transient feedback.
+// Questions and permissions can change without advancing the plan revision.
+function itineraryContent(root) {
+  return JSON.stringify([root.dataset.revision, root.textContent,
+    [...root.querySelectorAll("[id], a, form")].map(node =>
+      [node.id, new URL(node.getAttribute("href") || node.getAttribute("action") || "", location.href).pathname])]);
+}
+
 async function refresh() {
   if (refreshing || saving) return;
   const editor = main.querySelector("[data-editor]");
@@ -325,30 +458,38 @@ async function refresh() {
     } else {
       const fresh = doc.querySelector("[data-refresh]");
       if (!fresh) throw Error();
-      // The selected day may have changed while the background check was in flight.
-      if (fresh.hasAttribute("data-itinerary")) {
-        showItineraryDay(fresh);
-        showTimeline(fresh, view.classList.contains("timeline"));
-      }
       groupPastPlans(fresh, view);
       const changed = view.hasAttribute("data-sharing")
         ? view.dataset.sharing !== fresh.dataset.sharing ||
           view.querySelector("#people")?.textContent !== fresh.querySelector("#people")?.textContent
-        : !view.isEqualNode(fresh);
+        : view.hasAttribute("data-itinerary")
+          ? itineraryContent(view) !== itineraryContent(fresh)
+          : !view.isEqualNode(fresh);
       document.title = doc.title;
       if (changed && view.querySelector("[data-dirty]")) {
         status.textContent = "Sharing changed. Check the current settings before saving.";
         return;
       }
       if (changed) {
-        const scroll = view.querySelector(".day-nav")?.scrollLeft;
+        const scroll = view.querySelector(".date-strip")?.scrollLeft;
+        const anchor = [...view.querySelectorAll(".item, [data-itinerary-day]")].find(el => {
+          const top = el.getBoundingClientRect().top;
+          return top > 0 && top < innerHeight;
+        });
+        const offset = anchor?.getBoundingClientRect().top;
+        const focused = document.activeElement.closest(".item")?.id;
+        if (view.querySelector(".overview details[open]")) fresh.querySelector(".overview details")?.setAttribute("open", "");
         view.replaceWith(fresh);
+        if (fresh.hasAttribute("data-itinerary")) {
+          updateItinerary(fresh);
+          if (scroll && !fresh.querySelector(".date-strip [aria-current]")) fresh.querySelector(".date-strip")?.scrollTo(scroll, 0);
+          const next = anchor && document.getElementById(anchor.id);
+          if (next && scrollY) window.scrollBy(0, next.getBoundingClientRect().top - offset);
+          if (focused) document.getElementById(focused)?.querySelector("a")?.focus({preventScroll:true});
+        }
         installSharing();
-        if (scroll) fresh.querySelector(".day-nav")?.scrollTo(scroll, 0);
-        status.textContent = "Plan updated.";
-      } else {
-        status.textContent = "";
       }
+      status.textContent = "";
     }
   } catch {
     if (!status.isConnected) return;
@@ -372,6 +513,25 @@ window.addEventListener("pageshow", event => {
 window.addEventListener("online", refresh);
 
 function installSchedule() {
+  const cancel = main.querySelector("[data-cancel-remove]");
+  if (cancel) {
+    cancel.hidden = false;
+    cancel.onclick = () => {
+      const disclosure = cancel.closest("details");
+      disclosure.open = false;
+      disclosure.querySelector("summary").focus();
+    };
+  }
+  const current = main.querySelector(".preview-stop[aria-current]");
+  if (current) {
+    const list = current.closest("ul");
+    const center = () => {
+      list.scrollTop += current.getBoundingClientRect().top - list.getBoundingClientRect().top -
+        (list.clientHeight - current.offsetHeight) / 2;
+    };
+    current.closest("details").addEventListener("toggle", center);
+    center();
+  }
   const form = main.querySelector(".clock-fields")?.closest("form");
   if (!form) return;
   const update = () => {
@@ -383,7 +543,10 @@ function installSchedule() {
     input.addEventListener("change", update);
   }
   // Input may already have happened while the deferred script was loading.
-  if (form.querySelector("#clock-error").textContent) showWeekday(form);
+  if (form.querySelector("#clock-error").textContent) {
+    showWeekday(form);
+    for (const field of form.querySelectorAll('input[type="time"]')) field.required = !!form.elements.day.value;
+  }
   else update();
 }
 
@@ -392,7 +555,7 @@ function showWeekday(form) {
   if (!label) return;
   // A date input exposes midnight UTC. Read the same calendar day everywhere.
   const date = form.querySelector("#day").valueAsDate;
-  const weekday = date?.toLocaleDateString("en-US", {weekday: "long", timeZone: "UTC"}) || "";
+  const weekday = date?.toLocaleDateString("en-US", {weekday: "short", month: "short", day: "numeric", timeZone: "UTC"}) || "";
   if (label.textContent !== weekday) label.textContent = weekday;
 }
 
@@ -406,12 +569,15 @@ function checkSchedule(form) {
     group.hidden = group.dataset.schedule !== day;
     if (!group.hidden) schedule = group;
   }
+  const empty = form.querySelector("[data-empty-schedule]");
+  if (empty) empty.hidden = !day || !!schedule;
   const start = form.querySelector("#start_time");
   const end = form.querySelector("#end_time");
   const feedback = form.querySelector("#clock-error");
   let invalid;
   let message = "";
   const clearing = !day && form.querySelector("[data-clear-times]");
+  start.required = end.required = !!day;
   const notice = form.querySelector("[data-unschedule]");
   if (notice) {
     notice.hidden = !(clearing && (start.value || end.value));
@@ -521,9 +687,11 @@ main.addEventListener("submit", async event => {
   }
   saving = true;
   const status = main.querySelector("#status");
+  status.classList.remove("confirmation");
   status.textContent = "Saving…";
   const nextEditor = form.dataset.nextEditor;
   const body = new FormData(form, event.submitter);
+  if (nextEditor) body.delete("after_save");
   form.setAttribute("aria-busy", "true");
   try {
     const response = await fetch(form.getAttribute("action") || location.href, {method: "POST", body});
@@ -538,7 +706,7 @@ main.addEventListener("submit", async event => {
         await openEditor(nextEditor, true);
         return;
       }
-      if (event.submitter?.value === "another" || event.submitter?.name === "after_remove") {
+      if (body.get("after_save") === "another") {
         const doc = await parse(response);
         if (doc.querySelector(".saved-item")) {
           history.replaceState(history.state, "", response.url);

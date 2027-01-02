@@ -9,9 +9,9 @@
     <div class="question">
       <p class="muted">Asked by {{ entry.asker or "Participant" }} · {{ instant(entry.submitted_at) }}</p>
       <p class="notes">{{ entry.message }}</p>
-      <form method="post" action="{{ url }}" class="actions" data-save>
+      <form method="post" data-keep-day action="{{ url }}{{ day_query }}" class="actions" data-save>
         {{ csrf_input(request) }}
-        <a href="{{ url }}">Answer</a>
+        <a data-keep-day href="{{ url }}{{ day_query }}">Answer</a>
         <button class="text-button" name="action" value="dismiss">Dismiss</button>
       </form>
     </div>
@@ -30,7 +30,7 @@
     </div>
   {% endfor %}
   {% if questions_enabled %}
-    <a class="text-button" href="/read/{{ plan.id }}/ask">Ask a question</a>
+    <a class="text-button" data-keep-day href="/read/{{ plan.id }}/ask{{ day_query }}">Ask a question</a>
   {% endif %}
   {% if previous %}
     <details>

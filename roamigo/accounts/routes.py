@@ -115,7 +115,17 @@ def verify(request: Request, db: DB, code: Annotated[str, Form()] = "") -> Respo
         ).returning(Account.id)
     )
     assert account_id is not None
-    pending = {k: session.data[k] for k in ("invitation", "generation") if k in session.data}
+    pending = {
+        k: session.data[k]
+        for k in (
+            "invitation",
+            "generation",
+            "invitation_view",
+            "return_plan",
+            "return_view",
+        )
+        if k in session.data
+    }
     db.delete(session)
     new_session(request, db, account_id)
     request.state.session.data.update(pending)

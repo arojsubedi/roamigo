@@ -37,7 +37,7 @@
   </header>
   <main id="main" tabindex="-1">
     {% block back_link %}{% endblock %}
-    <div id="status" role="status"></div>
+    <div id="status" role="status">{% block status %}{% endblock %}</div>
     {% block content %}{% endblock %}
   </main>
 </body>

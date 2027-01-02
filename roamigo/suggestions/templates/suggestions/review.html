@@ -1,10 +1,11 @@
 {% extends "base.html" %}
-{% set review_url = '/plans/' ~ plan.id ~ '/ideas/' ~ idea.id %}
-{% block back_link %}{% if item %}{{ back(review_url, 'Back to review') }}{% else %}{{ back('/plans/' ~ plan.id) }}{% endif %}{% endblock %}
+{% set review_url = '/plans/' ~ plan.id ~ '/ideas/' ~ idea.id ~ day_query %}
+{% set separator = '&' if day_query else '?' %}
+{% block back_link %}{% if item %}{{ back(review_url, 'Back to review') }}{% else %}{{ back('/plans/' ~ plan.id ~ day_query) }}{% endif %}{% endblock %}
 {% block title %}Review idea · {{ plan.title }}{% endblock %}
 
 {% macro editor() %}
-  <form method="post" action="{{ review_url }}{% if item %}?item_id={{ item.id }}{% endif %}" class="stack" data-save data-editor data-source="/plans/{{ plan.id }}">
+  <form method="post" action="{{ review_url }}{% if item %}{{ separator }}item_id={{ item.id }}{% endif %}" class="stack" data-save data-editor data-source="/plans/{{ plan.id }}">
     {{ csrf_input(request) }}
     <input type="hidden" name="submission_id" value="{{ submission_id }}">
     <input type="hidden" name="revision" value="{{ plan.revision }}">
@@ -14,7 +15,7 @@
     {% include 'plans/schedule.html' %}
     <div class="actions">
       <button class="button">{{ 'Update item' if item else 'Add to plan' }}</button>
-      <a href="/plans/{{ plan.id }}?day=all">Cancel</a>
+      <a href="/plans/{{ plan.id }}{{ day_query }}">Cancel</a>
     </div>
   </form>
 {% endmacro %}
@@ -41,7 +42,7 @@
       <ul class="plan-list">
         {% for choice in choices %}
           <li>
-            <a class="row" href="{{ review_url }}?item_id={{ choice.id }}">
+            <a class="row" href="{{ review_url }}{{ separator }}item_id={{ choice.id }}">
               <span><span class="choice-name">{{ choice.name }}</span>{% if choice.place %}<br><span class="muted">{{ choice.place }}</span>{% endif %}</span>
               <span class="muted">{{ choice.day.strftime('%a, %b %d, %Y') if choice.day else 'Unscheduled' }}{% if choice.start_time %} · {{ choice.hours }}{% endif %}</span>
             </a>

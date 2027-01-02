@@ -17,7 +17,7 @@ Each increment must run independently of later steps. The [specification](spec.m
 | 7. Recover corrected drafts | Preserve a correction when a retry conflicts with a committed submission | Extend R7, R9, R12, R15 and R17–R18 with lost responses before and after commit, changed retries, private corrections, revoked access and no-script submissions. |
 | 8. Plan overview and editing | Personal archive, schedule previews, day-specific entry points and inline feedback | R21–R23. Check short and long schedules, keyboard and touch, no-script validation, time boundaries and loss of membership. |
 | 9. Scheduling and appearance | Reuse the ordered agenda for timeline and repeat entry. Apply Daybook colors through the shared page template. | R24–R26. Verify retry, gaps, mobile layout, reader permissions, focus and contrast in both themes. |
-| 10. Day editing | Share saved gap calculations between the itinerary and editor. Reuse item writes, revision checks and day filters. | R27–R29. Test stale gaps, draft switching, removal, reader boundaries and long trips. |
+| 10. Day editing | Keep date and view selection in itinerary, member and invitation links. Share saved gap calculations between the itinerary and editor. Reuse item writes, revision checks and day filters. | R27–R29. Test stale gaps, draft switching, removal, reader boundaries and long trips. |
 
 ## Code organization
 
@@ -56,7 +56,7 @@ Compose pages in routes. Pass only authorized fields to templates. Keep simple r
 
 **Item editor.** Reuse the plan’s ordering for a compact schedule. Filter the preview locally on date changes. Check time order in the browser and keep the locked server check authoritative for overlaps and concurrent changes.
 
-**Calendar.** Store inclusive dates, local item dates, clock times and stable creation order. Normalize one date to equal endpoints. Store system timestamps in UTC. Clear dates and both times on stranded items within the confirmed range change. Under the plan lock, check the day's other timed items for conflicts on create, edit and adoption. Exclude only the edited item.
+**Calendar.** Store inclusive dates, local item dates, clock times and stable creation order. Require both times for dated writes while retaining older incomplete entries. Store day notes by plan and date. Read only in-range notes and warn before hiding any through a range change. Normalize one date to equal endpoints. Store system timestamps in UTC. Clear dates and both times on stranded items within the confirmed range change. Under the plan lock, check the day's other timed items for conflicts on create, edit and adoption. Exclude only the edited item.
 
 **Questions.** Resolve names from account IDs and keep archived questions private. Limit shared threads to named questions and omit dismissed or withdrawn entries. Serialize publishing, dismissal and withdrawal under the same plan lock as link changes. Question activity never advances the itinerary revision. Check it before publishing so a stale answer can be reviewed.
 

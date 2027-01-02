@@ -101,18 +101,19 @@ def affected_items(db: Session, plan: Plan, draft: PlanInput) -> list[Item]:
 
 def check_times(db: Session, plan: Plan, item: Item, draft: ItemInput) -> None:
     start, end = draft.start_time, draft.end_time
-    if end and not start:
-        raise CalendarError("start_time", "Add a start time first.")
-    if start is None:
+    if draft.day is None:
         return
-    if end and end <= start:
+    if start is None:
+        raise CalendarError("start_time", "Add a start time first.")
+    if end is None:
+        raise CalendarError("end_time", "Add an end time.")
+    if end <= start:
         raise CalendarError("end_time", "Choose a later end time.")
 
     # The caller holds the plan lock through commit, including on suggestion adoption.
     # Equal starts collide. Otherwise the earlier stop must extend past the later start.
     overlap = (Item.start_time == start) | ((Item.start_time < start) & (Item.end_time > start))
-    if end:
-        overlap |= (Item.start_time > start) & (Item.start_time < end)
+    overlap |= (Item.start_time > start) & (Item.start_time < end)
     query = select(Item).where(Item.plan_id == plan.id, Item.day == draft.day, overlap)
     if item.id is not None:
         query = query.where(Item.id != item.id)

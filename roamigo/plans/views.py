@@ -13,7 +13,7 @@ from roamigo.accounts.models import Account
 from roamigo.ui import recover_draft, render
 
 from .forms import PlanInput
-from .models import Item, Plan, interval
+from .models import DayNote, Item, Plan, interval
 
 AGENDA_ORDER = (Item.day.nulls_last(), Item.start_time.nulls_last(), Item.id)
 
@@ -29,9 +29,34 @@ def selected_day(plan: Plan, day: str | None) -> date | None:
     return None
 
 
-def day_query(request: Request, plan: Plan) -> str:
-    day = selected_day(plan, request.query_params.get("day"))
-    return "?" + urlencode({"day": day.isoformat()}) if day else ""
+def focused_day(request: Request, plan: Plan) -> date | None:
+    if request.query_params.get("from") == "all" or plan.start_date == plan.end_date:
+        return None
+    return selected_day(plan, request.query_params.get("day"))
+
+
+def day_query(request: Request, plan: Plan, **extra: str) -> str:
+    """Only carry a valid itinerary selection across routes, never an arbitrary return URL."""
+    params = request.query_params
+    day = focused_day(request, plan)
+    query = {}
+    if day:
+        query["day"] = day.isoformat()
+    if params.get("view") == "timeline":
+        query["view"] = "timeline"
+    query.update(extra)
+    return "?" + urlencode(query) if query else ""
+
+
+def day_notes(db: Session, plan: Plan) -> dict[date, str]:
+    if not plan.start_date or not plan.end_date:
+        return {}
+    notes = db.scalars(
+        select(DayNote)
+        .where(DayNote.plan_id == plan.id, DayNote.day.between(plan.start_date, plan.end_date))
+        .order_by(DayNote.day)
+    )
+    return {entry.day: entry.note for entry in notes}
 
 
 def plan_previews(db: Session, ids: list[int]) -> dict[int, list[Row[Any]]]:
@@ -110,7 +135,7 @@ def render_plan(
             plan.start_date + timedelta(days=offset)
             for offset in range((plan.end_date - plan.start_date).days + 1)
         ]
-    selected = selected_day(plan, request.query_params.get("day"))
+    selected = focused_day(request, plan)
     agenda: dict[date | None, list[Row[Any]]] = defaultdict(list)
     for item in db.execute(
         select(
@@ -130,6 +155,9 @@ def render_plan(
         "plans/detail.html",
         plan=public_plan,
         days=days,
+        notes=day_notes(db, plan),
+        day_query=day_query(request, plan),
+        timeline=request.query_params.get("view") == "timeline",
         selected=selected,
         agenda=agenda,
         gaps=gaps_before(agenda.values()),

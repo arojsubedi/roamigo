@@ -1,6 +1,6 @@
 {% if reader %}
   {% if suggestions_enabled and (day or not plan.start_date) %}
-    <a href="/read/{{ plan.id }}/suggest{% if day %}?day={{ day }}{% endif %}" class="text-button">Suggest{% if day %}<span class="sr-only"> for {{ day }}</span>{% endif %}</a>
+    <a data-fixed-date="{{ day or '' }}" href="/read/{{ plan.id }}/suggest{{ fixed_query(day) }}" class="text-button">Suggest{% if day %}<span class="sr-only"> for {{ day }}</span>{% endif %}</a>
   {% endif %}
 {% elif ideas.get(day) %}
   <section class="stack">
@@ -17,12 +17,12 @@
         {% endif %}
         <p class="notes">{{ idea.message }}</p>
         <p class="muted">Suggested by {{ idea.author_name or "Participant" }}</p>
-        <form method="post" action="{{ url }}/dismiss" class="actions" data-save>
+        <form method="post" data-keep-day action="{{ url }}/dismiss{{ day_query }}" class="actions" data-save>
           {{ csrf_input(request) }}
           {% if target %}
-            <a href="{{ url }}?item_id={{ target.id }}">Review change</a>
+            <a data-keep-day href="{{ url }}{{ day_query ~ '&' if day_query else '?' }}item_id={{ target.id }}">Review change</a>
           {% else %}
-            <a href="{{ url }}">Review idea</a>
+            <a data-keep-day href="{{ url }}{{ day_query }}">Review idea</a>
           {% endif %}
           <button class="text-button">Dismiss</button>
         </form>

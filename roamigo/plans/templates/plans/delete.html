@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 {% set action = 'Remove item' if item else 'Delete plan' %}
-{% block back_link %}{{ back('/plans/' ~ plan.id ~ ('/items/' ~ item.id if item else '') ~ '/edit', 'Back to editor') }}{% endblock %}
+{% block back_link %}{{ back('/plans/' ~ plan.id ~ ('/items/' ~ item.id if item else '') ~ '/edit' ~ day_query, 'Back to editor') }}{% endblock %}
 {% block title %}{{ action }}{% endblock %}
 {% block content %}
 <div class="narrow stack">
@@ -12,11 +12,11 @@
     <h1>Delete “{{ plan.title }}”?</h1>
     <p>This will permanently delete the itinerary and all questions, answers and suggestions, and stop shared access.</p>
   {% endif %}
-  <form class="actions" {% if item %}action="/plans/{{ plan.id }}/items/{{ item.id }}/delete"{% endif %} method="post" data-save data-editor data-source="/plans/{{ plan.id }}">
+  <form class="actions" {% if item %}action="/plans/{{ plan.id }}/items/{{ item.id }}/delete{{ day_query }}"{% endif %} method="post" data-save data-editor data-source="/plans/{{ plan.id }}">
     {{ csrf_input(request) }}
     <input type="hidden" name="revision" value="{{ plan.revision }}">
     <button class="button danger">{{ action }}</button>
-    <a href="/plans/{{ plan.id }}">Cancel</a>
+    <a href="/plans/{{ plan.id }}{{ day_query }}">Cancel</a>
   </form>
 </div>
 {% endblock %}

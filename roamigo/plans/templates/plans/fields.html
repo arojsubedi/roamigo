@@ -33,17 +33,21 @@
   {% endif %}
 {%- endmacro %}
 
+{% macro fixed_query(day) -%}
+  {% if day %}?day={{ day }}{% if not selected %}&amp;from=all{% endif %}{% if 'view=timeline' in day_query %}&amp;view=timeline{% endif %}{% else %}{{ day_query }}{% endif %}
+{%- endmacro %}
+
 {% macro opening(plan_id, day, gap, reader=False) -%}
   <div class="time-gap">
     {% if reader %}
       <span>{{ gap.start }}–{{ gap.end }}</span>
       <strong>{{ gap.duration }} open</strong>
     {% else %}
-      <a data-gap href="/plans/{{ plan_id }}/items/new?day={{ day }}&amp;gap={{ gap.key }}"
-         aria-label="Add between {{ gap.start }} and {{ gap.end }} on {{ day.strftime('%A, %B') }} {{ day.day }} ({{ gap.duration }} open)">
+      <a data-gap data-fixed-date="{{ day }}" href="/plans/{{ plan_id }}/items/new{{ fixed_query(day) }}&amp;gap={{ gap.key }}"
+         aria-label="Add activity between {{ gap.start }} and {{ gap.end }} on {{ day.strftime('%A, %B') }} {{ day.day }} ({{ gap.duration }} open)">
+        <span class="open-label">+ Add activity</span>
         <span>{{ gap.start }}–{{ gap.end }}</span>
-        <span class="open-label">{{ gap.duration }} open</span>
-        <span aria-hidden="true">+</span>
+        <span>{{ gap.duration }} open</span>
       </a>
     {% endif %}
   </div>

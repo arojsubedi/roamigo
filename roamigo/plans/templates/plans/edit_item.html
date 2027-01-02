@@ -1,5 +1,6 @@
 {% extends 'base.html' %}
 {% set heading = 'Edit item' if item else 'Add an item' %}
+{% if fixed_day and 'gap' in request.query_params %}{% set day_query = day_query ~ '&view=timeline' %}{% endif %}
 {% block back_link %}{{ back('/plans/' ~ plan.id ~ day_query) }}{% endblock %}
 {% block title %}{{ heading }}{% endblock %}
 {% block content %}
@@ -9,12 +10,16 @@
     <h1>{{ heading }}</h1>
   </header>
   {% include 'plans/item_conflict.html' %}
-  <form class="editor-layout" method="post" data-editor data-source="/plans/{{ plan.id }}" data-save>
+  <form id="item-editor" class="editor-layout"{% if request.method == "POST" %} data-draft{% endif %} method="post" data-editor data-source="/plans/{{ plan.id }}" data-save>
     {{ csrf_input(request) }}
     <input type="hidden" name="revision" value="{{ plan.revision }}">
     {% if not item %}<input type="hidden" name="submission_id" value="{{ submission_id }}">{% endif %}
     <div class="stack">
-      {% if request.method == 'GET' and request.query_params.get('added') == '1' %}<p class="saved-item" role="status">Item added. Ready for the next one.</p>{% endif %}
+      {% if gap_unavailable %}
+        <p role="alert" class="notice">That gap has changed. Check the latest schedule and choose a time.</p>
+      {% elif request.method == 'GET' and (request.query_params.get('added') == '1' or request.query_params.get('removed') == '1') %}
+        <p class="saved-item" role="status">{{ 'Item removed.' if request.query_params.get('removed') else 'Item added. Ready for the next one.' }}</p>
+      {% endif %}
       {% include 'plans/item_fields.html' %}
       <div class="actions">
         <button class="button">{{ 'Reapply changes' if conflict else 'Save changes' if item else 'Add item' }}</button>
@@ -24,6 +29,24 @@
     </div>
     {% include 'plans/schedule.html' %}
   </form>
-  {% if item %}<a href="/plans/{{ plan.id }}/items/{{ item.id }}/delete">Remove item</a>{% endif %}
+  {% if item %}
+    <details class="remove-item">
+      <summary>Remove item</summary>
+      <form class="actions" action="/plans/{{ plan.id }}/items/{{ item.id }}/delete" method="post" data-save>
+        {{ csrf_input(request) }}
+        <input type="hidden" name="revision" value="{{ plan.revision }}">
+        <p>Remove “{{ item.name }}” from the plan for everyone?</p>
+        <button name="after_remove" value="editor" class="button danger">Confirm removal</button>
+      </form>
+    </details>
+  {% endif %}
+  <dialog data-switch aria-labelledby="switch-heading">
+    <h2 id="switch-heading">Save your changes first?</h2>
+    <div class="actions">
+      <button class="button" data-save-switch>Save and continue</button>
+      <button class="text-button" data-discard>Discard changes</button>
+      <button class="text-button" data-stay>Keep editing</button>
+    </div>
+  </dialog>
 </div>
 {% endblock %}

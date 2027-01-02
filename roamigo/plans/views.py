@@ -1,6 +1,8 @@
 from collections import defaultdict
+from collections.abc import Iterable, Sequence
 from datetime import date, timedelta
-from typing import Any
+from itertools import pairwise
+from typing import Any, NamedTuple
 from urllib.parse import urlencode
 
 from fastapi import Request, Response
@@ -59,6 +61,27 @@ def plan_previews(db: Session, ids: list[int]) -> dict[int, list[Row[Any]]]:
     return groups
 
 
+class Gap(NamedTuple):
+    start: str
+    end: str
+    duration: str
+
+    @property
+    def key(self) -> str:
+        return f"{self.start}-{self.end}"
+
+
+def gaps_before(days: Iterable[Sequence[Item | Row[Any]]]) -> dict[int, Gap]:
+    """Index positive gaps by the next stop, within each ordered day."""
+    gaps = {}
+    for stops in days:
+        for previous, current in pairwise(stops):
+            start, end = previous.end_time, current.start_time
+            if start and end and start < end:
+                gaps[current.id] = Gap(f"{start:%H:%M}", f"{end:%H:%M}", interval(start, end))
+    return gaps
+
+
 def editor_schedule(
     db: Session, plan: Plan, item: Item | None, day: date | None = None
 ) -> dict[date | None, list[Item]]:
@@ -109,6 +132,7 @@ def render_plan(
         days=days,
         selected=selected,
         agenda=agenda,
+        gaps=gaps_before(agenda.values()),
         interval=interval,
         has_times=any(item.start_time for rows in agenda.values() for item in rows),
         items_by_id={item.id: item for rows in agenda.values() for item in rows}

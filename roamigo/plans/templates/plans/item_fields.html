@@ -24,7 +24,10 @@
     </div>
     {% set issue = errors.start_time or errors.end_time %}
     <div id="clock-error" class="clock-error" aria-live="polite"{% if issue %} role="alert"{% endif %}>{{ issue or '' }}</div>
-    {% if item and item.start_time %}<p class="muted">Clearing the date also clears any times.</p>{% endif %}
+    {% if item and item.day %}
+      <p data-unschedule class="muted" hidden>Saving without a date moves this item to Unscheduled without a time.</p>
+      {% if item.start_time %}<noscript>To keep the times, choose a date.</noscript>{% endif %}
+    {% endif %}
   </div>
 {% endif %}
 <details class="item-optional" {% if values.place or values.details or errors.get('place') or errors.get('details') %}open{% endif %}>

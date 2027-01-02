@@ -1,15 +1,33 @@
+{% from 'plans/fields.html' import opening %}
 {% set chosen = fixed_day or values.day or '' %}
 {% for date, stops in schedule.items() %}
   <details open class="schedule-preview" data-schedule="{{ date or '' }}"{% if (date or '')|string != chosen|string %} hidden{% endif %}>
-    {% if date and not fixed_day %}<noscript>{{ date.strftime('%A, %B') }} {{ date.day }}</noscript>{% endif %}
     <summary>{{ 'Already planned' if date or not plan.start_date else 'Unscheduled' }}</summary>
+    {% if date and not fixed_day %}<noscript>{{ date.strftime('%A, %B') }} {{ date.day }}</noscript>{% endif %}
     <ul{% if stops|length > 3 %} tabindex="0" aria-label="Scheduled items"{% endif %}>
       {% for stop in stops %}
-        <li data-start="{{ stop.start_time.strftime('%H:%M') if stop.start_time else '' }}" data-end="{{ stop.end_time.strftime('%H:%M') if stop.end_time else '' }}">
-          <span>{{ stop.hours or 'Time open' }}</span><strong>{{ stop.name }}</strong>
-          {% if stop.duration %}<small>{{ stop.duration }}</small>{% endif %}
+        {% set current = item and item.id == stop.id %}
+        <li>
+          {% if gaps is defined and stop.id in gaps %}
+            {{ opening(plan.id, date, gaps[stop.id]) }}
+          {% endif %}
+          <div class="preview-stop" {% if current %}aria-current="true"{% endif %}
+               data-start="{{ stop.start_time.strftime('%H:%M') if stop.start_time else '' }}" data-end="{{ stop.end_time.strftime('%H:%M') if stop.end_time else '' }}">
+            <span>{{ stop.hours or 'Time open' }}</span>
+            {% if stop.duration %}<small>{{ stop.duration }}</small>{% endif %}
+            {% if current %}
+              <b>{{ stop.name }} <small>Editing</small></b>
+            {% elif gaps is defined %}
+              <a href="/plans/{{ plan.id }}/items/{{ stop.id }}/edit{% if date %}?day={{ date }}{% endif %}" aria-label="Edit {{ stop.name }}"><strong>{{ stop.name }}</strong></a>
+            {% else %}
+              <strong>{{ stop.name }}</strong>
+            {% endif %}
+          </div>
         </li>
       {% endfor %}
     </ul>
+    {% if item and gaps is defined %}
+      <a class="text-button day-add" href="/plans/{{ plan.id }}/items/new{% if date %}?day={{ date }}{% endif %}">{{ icon('plus') }} Add another item</a>
+    {% endif %}
   </details>
 {% endfor %}

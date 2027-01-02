@@ -392,3 +392,48 @@ def test_r25_gap_boundaries_and_order(client: TestClient, guest: TestClient) -> 
     ]
     assert not page.select(".edit-stop, .day-add")
     assert "End time open" in page.get_text()
+
+
+def test_r27_only_current_owned_gaps_prefill(client: TestClient, guest: TestClient) -> None:
+    plan = submit(client, "/plans/new", **WEEKEND)
+    add = plan + "/items/new"
+    submit(client, add, name="Lunch", day=SAT, start_time="12:00")
+    submit(client, add, name="Walk", day=SAT, start_time="09:00", end_time="11:30")
+    gap = BeautifulSoup(client.get(plan).text, "html.parser").select_one(".time-gap a")
+    assert gap
+    path = str(gap["href"])
+    change(client, plan, "issue")
+    read = join(guest, link(client, plan + "/share"))
+    reader = BeautifulSoup(guest.get(read).text, "html.parser")
+    assert reader.select_one(".time-gap") and not reader.select_one(".time-gap a")
+    assert guest.get(path).status_code == 404
+    page = client.get(path)
+    assert form(page)["day"] == SAT
+    draft = form(page) | {"name": "Rest", "start_time": "11:30", "end_time": "12:00"}
+    assert guest.post(path, data=draft | form(guest.get("/plans"), "/logout")).status_code == 404
+    submit(client, add, name="Drive", day=SAT, start_time="11:45")
+    changed = client.get(path)
+    assert "That gap has changed" in changed.text
+    assert 'type="time" value="11:30"' not in changed.text
+    stale = client.post(path, data=draft)
+    assert stale.status_code == 409 and "Rest" in stale.text
+    retry = client.post(path, data=draft | form(stale))
+    assert retry.status_code == 422 and "Overlaps “Drive”" in retry.text
+    assert "Rest" not in client.get(plan).text
+
+
+def test_r28_remove_checks_revision_and_returns_to_day(client: TestClient) -> None:
+    plan = submit(client, "/plans/new", **WEEKEND)
+    submit(client, plan + "/items/new", name="Walk", day=SUN)
+    edit = item_path(client, plan, "Walk")
+    remove = edit.removesuffix("edit") + "delete"
+    draft = form(client.get(edit), remove) | {"after_remove": "editor"}
+    submit(client, edit, name="Hike", day=SUN)
+    stale = client.post(remove, data=draft)
+    assert stale.status_code == 409 and "Hike" in stale.text
+    assert "Hike" in client.get(plan).text
+    result = client.post(remove, data=form(client.get(edit), remove) | {"after_remove": "editor"})
+    assert result.status_code == 303
+    editor = client.get(result.headers["location"])
+    assert form(editor)["day"] == SUN and "Item removed" in editor.text
+    assert client.get(edit).status_code == 404

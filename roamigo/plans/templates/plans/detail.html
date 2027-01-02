@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% from 'plans/fields.html' import date_span %}
+{% from 'plans/fields.html' import date_span, opening %}
 {% block back_link %}{{ back('/plans', 'My plans') }}{% endblock %}
 {% block title %}{{ plan.title }}{% endblock %}
 
@@ -11,14 +11,8 @@
 
 {% macro entries(rows) %}
   {% for item in rows %}
-    {% if loop.previtem is defined and item.start_time %}
-      {% set gap = interval(loop.previtem.end_time, item.start_time) %}
-      {% if gap %}
-        <div class="time-gap">
-          <span>{{ loop.previtem.end_time.strftime('%H:%M') }}–{{ item.start_time.strftime('%H:%M') }}</span>
-          <strong>{{ gap }} open</strong>
-        </div>
-      {% endif %}
+    {% if item.id in gaps %}
+      {{ opening(plan.id, item.day, gaps[item.id], reader) }}
     {% endif %}
     <div class="item">
       {% if item.start_time %}
@@ -51,36 +45,44 @@
       {% endif %}
       <h1>{{ plan.title }}</h1>
     </div>
-    {% if not reader %}
-      <div class="actions plan-actions">
+    <div class="actions plan-actions">
+      {% if not reader %}
         <a class="button" data-keep-day href="/plans/{{ plan.id }}/items/new{{ day_query }}">Add an item</a>
         {{ plan_tool('share', 'share', 'Share') }}
         {{ plan_tool('edit', 'edit', 'Edit plan') }}
         {% if pending or answers %}<a class="text-button" href="#questions">{{ 'New questions' if pending else 'Questions' }}</a>{% endif %}
-      </div>
-    {% else %}
-      <div class="actions">
+      {% else %}
         <a class="text-button" data-keep-day href="/read/{{ plan.id }}/people{{ day_query }}">People</a>
         {% if answers %}
           <a class="text-button" href="#questions">Questions &amp; answers</a>
         {% elif questions_enabled %}
           <a class="text-button" href="/read/{{ plan.id }}/ask">Ask a question</a>
         {% endif %}
-      </div>
-    {% endif %}
+      {% endif %}
+      {% if has_times %}
+        <button class="timeline-switch" type="button" data-timeline aria-pressed="false" hidden>{{ icon('timeline') }} Timeline</button>
+      {% endif %}
+    </div>
   </header>
 
-  {% if has_times %}
-    <div class="view-tools">
-      <button class="timeline-switch" type="button" data-timeline aria-pressed="false" hidden>{{ icon('timeline') }} Timeline</button>
-    </div>
-  {% endif %}
   {% if days|length > 1 %}
-    <nav class="day-nav" aria-label="Itinerary days">
+    <nav class="day-nav{% if days|length >= 5 %} long-trip{% endif %}" aria-label="Itinerary days">
       <a href="?day=all" data-day-filter="all" {% if not selected %}aria-current="page"{% endif %}>All days</a>
-      {% for day in days %}
-        <a href="?day={{ day }}" data-day-filter="{{ day }}" {% if day == selected %}aria-current="page"{% endif %}>{{ day.strftime('%a, %b') }} {{ day.day }}</a>
-      {% endfor %}
+      {% if days|length >= 5 %}
+        <form method="get">
+          <select name="day" data-jump aria-label="Jump to day">
+            <option value="all">Jump to day</option>
+            {% for day in days %}
+              <option value="{{ day }}"{% if day == selected %} selected{% endif %}>Day {{ loop.index }} · {{ day.strftime('%a, %b') }} {{ day.day }}</option>
+            {% endfor %}
+          </select>
+          <noscript><button type="submit" class="text-button">Go</button></noscript>
+        </form>
+      {% else %}
+        {% for day in days %}
+          <a href="?day={{ day }}" data-day-filter="{{ day }}" {% if day == selected %}aria-current="page"{% endif %}>{{ day.strftime('%a, %b') }} {{ day.day }}</a>
+        {% endfor %}
+      {% endif %}
       {% if agenda.get(None) %}<a href="#unscheduled">Unscheduled</a>{% endif %}
     </nav>
   {% endif %}
@@ -89,7 +91,7 @@
     <div class="agenda">
       {% for day in days %}
         <section data-itinerary-day="{{ day }}"{% if selected and selected != day %} hidden{% endif %}>
-          <h2>{{ day.strftime('%A, %B') }} {{ day.day }}</h2>
+          <h2>{% if days|length >= 5 %}<span class="day-number">Day {{ loop.index }}</span>{% endif %}{{ day.strftime('%A, %B') }} {{ day.day }}</h2>
           {% set rows = agenda.get(day, []) %}
           {% if rows %}
             {{ entries(rows|selectattr('start_time')) }}

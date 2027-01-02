@@ -32,3 +32,19 @@
     {{ plan.start_date.strftime('%b') }} {{ plan.start_date.day }}, {{ plan.start_date.year }}{% if plan.start_date != plan.end_date %} – {{ plan.end_date.strftime('%b') }} {{ plan.end_date.day }}, {{ plan.end_date.year }}{% endif %}
   {% endif %}
 {%- endmacro %}
+
+{% macro opening(plan_id, day, gap, reader=False) -%}
+  <div class="time-gap">
+    {% if reader %}
+      <span>{{ gap.start }}–{{ gap.end }}</span>
+      <strong>{{ gap.duration }} open</strong>
+    {% else %}
+      <a data-gap href="/plans/{{ plan_id }}/items/new?day={{ day }}&amp;gap={{ gap.key }}"
+         aria-label="Add between {{ gap.start }} and {{ gap.end }} on {{ day.strftime('%A, %B') }} {{ day.day }} ({{ gap.duration }} open)">
+        <span>{{ gap.start }}–{{ gap.end }}</span>
+        <span class="open-label">{{ gap.duration }} open</span>
+        <span aria-hidden="true">+</span>
+      </a>
+    {% endif %}
+  </div>
+{%- endmacro %}

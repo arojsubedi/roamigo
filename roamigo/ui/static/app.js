@@ -119,18 +119,24 @@ function showTimeline(itinerary, enabled) {
 }
 
 const itineraryView = main.querySelector("[data-itinerary]");
-if (itineraryView) showTimeline(itineraryView, false);
+if (itineraryView) {
+  const url = new URL(location.href);
+  showTimeline(itineraryView, url.searchParams.get("view") === "timeline");
+}
 
 function showItineraryDay(itinerary) {
   const filters = [...itinerary.querySelectorAll("[data-day-filter]")];
   if (!filters.length) return;
 
   const requested = new URLSearchParams(location.search).get("day");
-  const current = filters.find(link => link.dataset.dayFilter === requested) || filters[0];
-  const day = current.dataset.dayFilter;
+  const picker = itinerary.querySelector("[data-jump]");
+  const day = (picker
+    ? [...picker.options].find(option => option.value === requested)?.value
+    : filters.find(link => link.dataset.dayFilter === requested)?.dataset.dayFilter) || "all";
+  if (picker) picker.value = day;
   const allDays = day === "all";
   for (const link of filters) {
-    if (link === current) link.setAttribute("aria-current", "page");
+    if (link.dataset.dayFilter === day) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   }
   for (const section of itinerary.querySelectorAll("[data-itinerary-day]")) {
@@ -161,8 +167,23 @@ main.addEventListener("click", event => {
   if (!link || event.defaultPrevented || event.button !== 0 ||
       event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
   event.preventDefault();
-  if (location.href !== link.href) history.pushState(null, "", link.href);
-  showItineraryDay(link.closest("[data-itinerary]"));
+  selectDay(link, link.dataset.dayFilter);
+});
+
+function selectDay(control, day) {
+  const url = new URL(location.href);
+  url.searchParams.set("day", day);
+  if (url.href !== location.href) history.pushState(null, "", url);
+  showItineraryDay(control.closest("[data-itinerary]"));
+  const nav = control.closest(".long-trip");
+  if (nav) {
+    // A sticky picker can be far below its original position in All days.
+    nav.nextElementSibling.scrollIntoView({block: "start"});
+  }
+}
+
+main.addEventListener("change", event => {
+  if (event.target.matches("[data-jump]")) selectDay(event.target, event.target.value);
 });
 
 window.addEventListener("popstate", () => {
@@ -208,6 +229,7 @@ function continueAdding() {
   if (!main.querySelector(".saved-item")) return;
   const url = new URL(location.href);
   url.searchParams.delete("added");
+  url.searchParams.delete("removed");
   history.replaceState(history.state, "", url);
   main.querySelector("#name").focus();
 }
@@ -390,6 +412,11 @@ function checkSchedule(form) {
   let invalid;
   let message = "";
   const clearing = !day && form.querySelector("[data-clear-times]");
+  const notice = form.querySelector("[data-unschedule]");
+  if (notice) {
+    notice.hidden = !(clearing && (start.value || end.value));
+    start.readOnly = end.readOnly = !!clearing;
+  }
   if (!clearing && end.value && !start.value) {
     invalid = start;
     message = "Add a start time first.";
@@ -402,7 +429,7 @@ function checkSchedule(form) {
   }
   // An overlap is advisory until the server checks the latest schedule under lock.
   if (!message && day && start.value && schedule) {
-    for (const row of schedule.querySelectorAll("[data-start]")) {
+    for (const row of schedule.querySelectorAll('[data-start]:not([aria-current="true"])')) {
       const {start: from, end: until} = row.dataset;
       if (!from) continue;
       if (from === start.value || (from < start.value && start.value < until) ||
@@ -421,6 +448,67 @@ function checkSchedule(form) {
   return invalid;
 }
 
+// Keep one active draft. Replace the editor only after a successful response.
+async function openEditor(url, saved = false) {
+  const editor = main.querySelector(".item-editor");
+  const status = main.querySelector("#status");
+  saving = true;
+  editor.inert = true;
+  try {
+    const response = await fetch(url);
+    if (response.redirected || response.status === 401) {
+      clearPrivateView(response);
+      return;
+    }
+    if (!response.ok) throw Error();
+    const doc = await parse(response);
+    if (!doc.querySelector("#item-editor")) throw Error();
+    history.replaceState(history.state, "", response.url);
+    showResponse(doc);
+    if (!main.querySelector("[role=alert]")) main.querySelector("#name").focus();
+    if (saved) main.querySelector("#status").textContent = "Changes saved.";
+  } catch {
+    status.textContent = saved
+      ? "Changes saved. Couldn’t open the next item. Return to the plan to check the schedule."
+      : "Couldn’t open that item. Your draft is still here.";
+    status.scrollIntoView({block: "nearest"});
+  } finally {
+    editor.inert = false;
+    saving = false;
+  }
+}
+
+main.addEventListener("click", event => {
+  const link = event.target.closest("#item-editor .schedule-preview a");
+  if (!link || event.defaultPrevented || event.button !== 0 ||
+      event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  if (saving) return;
+  const form = link.closest("form");
+  // Picking a date just to see available times does not create a draft.
+  const adding = !!form.elements.submission_id;
+  const changed = form.hasAttribute("data-draft") ||
+    [...form.querySelectorAll("input, textarea")].some(field =>
+      !(adding && field.name === "day") && field.value !== field.defaultValue);
+  if (!changed) {
+    openEditor(link.href);
+    return;
+  }
+  const dialog = main.querySelector("[data-switch]");
+  dialog.querySelector("[data-stay]").onclick = () => dialog.close();
+  dialog.querySelector("[data-discard]").onclick = () => {
+    dialog.close();
+    openEditor(link.href);
+  };
+  dialog.querySelector("[data-save-switch]").onclick = () => {
+    dialog.close();
+    form.dataset.nextEditor = link.href;
+    form.requestSubmit();
+    delete form.dataset.nextEditor;
+  };
+  dialog.showModal();
+});
+
 main.addEventListener("submit", async event => {
   const form = event.target;
   if (!form.matches("[data-save]")) return;
@@ -434,6 +522,7 @@ main.addEventListener("submit", async event => {
   saving = true;
   const status = main.querySelector("#status");
   status.textContent = "Saving…";
+  const nextEditor = form.dataset.nextEditor;
   const body = new FormData(form, event.submitter);
   form.setAttribute("aria-busy", "true");
   try {
@@ -445,7 +534,11 @@ main.addEventListener("submit", async event => {
       return;
     }
     if (response.redirected) {
-      if (event.submitter?.value === "another" && new URL(response.url).searchParams.has("added")) {
+      if (nextEditor && response.ok && new URL(response.url).pathname === form.dataset.source) {
+        await openEditor(nextEditor, true);
+        return;
+      }
+      if (event.submitter?.value === "another" || event.submitter?.name === "after_remove") {
         const doc = await parse(response);
         if (doc.querySelector(".saved-item")) {
           history.replaceState(history.state, "", response.url);

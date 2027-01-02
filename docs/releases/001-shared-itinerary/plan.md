@@ -17,6 +17,7 @@ Each increment must run independently of later steps. The [specification](spec.m
 | 7. Recover corrected drafts | Preserve a correction when a retry conflicts with a committed submission | Extend R7, R9, R12, R15 and R17–R18 with lost responses before and after commit, changed retries, private corrections, revoked access and no-script submissions. |
 | 8. Plan overview and editing | Personal archive, schedule previews, day-specific entry points and inline feedback | R21–R23. Check short and long schedules, keyboard and touch, no-script validation, time boundaries and loss of membership. |
 | 9. Scheduling and appearance | Reuse the ordered agenda for timeline and repeat entry. Apply Daybook colors through the shared page template. | R24–R26. Verify retry, gaps, mobile layout, reader permissions, focus and contrast in both themes. |
+| 10. Day editing | Share saved gap calculations between the itinerary and editor. Reuse item writes, revision checks and day filters. | R27–R29. Test stale gaps, draft switching, removal, reader boundaries and long trips. |
 
 ## Code organization
 

@@ -466,3 +466,123 @@ def test_r24_through_r26_repeat_entry_timeline_and_theme(
     expect(edit.locator("svg")).to_have_css("opacity", "1")
     edit.press("Enter")
     expect(name).to_have_value("Walk")
+
+
+def test_r27_r28_switch_and_fill_a_gap(owner_page: Page, client: TestClient) -> None:
+    page = owner_page
+    plan = client.post(
+        "/plans/new",
+        data=form(client.get("/plans/new")) | {"title": "Day out", "start_date": "2030-04-10"},
+    ).headers["location"]
+    add = plan + "/items/new"
+    for name, start, end in [("Walk", "09:00", "10:00"), ("Lunch", "11:00", "12:00")]:
+        assert (
+            client.post(
+                add,
+                data=form(client.get(add))
+                | {"name": name, "day": "2030-04-10", "start_time": start, "end_time": end},
+            ).status_code
+            == 303
+        )
+    page.goto(plan)
+    timeline = page.get_by_role("button", name="Timeline")
+    timeline.click()
+    gap = page.get_by_role("link", name="Add between 10:00 and 11:00")
+    gap.click()
+    start_time = page.get_by_label("Start time")
+    end_time = page.get_by_label("End time")
+    expect(start_time).to_have_value("10:00")
+    expect(end_time).to_have_value("11:00")
+    page.wait_for_load_state()
+    page.evaluate("window.header = document.querySelector('header')")
+    page.get_by_role("link", name="Edit Walk").click()
+    field = page.get_by_label("Name", exact=True)
+    expect(field).to_have_value("Walk")
+    expect(page.locator(".preview-stop[aria-current]")).to_contain_text("Walk")
+    expect(page.locator("[data-unschedule]")).to_be_hidden()
+    day = page.get_by_label("Date", exact=True)
+    day.clear()
+    expect(page.locator("[data-unschedule]")).to_be_visible()
+    day.fill("2030-04-10")
+    expect(start_time).to_have_value("09:00")
+    field.fill("Hike")
+    lunch = page.get_by_role("link", name="Edit Lunch")
+    lunch.click()
+    page.keyboard.press("Escape")
+    expect(field).to_have_value("Hike")
+    end_time.fill("11:15")
+    lunch.click()
+    page.get_by_role("button", name="Save and continue").click()
+    expect(page.get_by_role("alert")).to_contain_text("Overlaps “Lunch”")
+    expect(field).to_have_value("Hike")
+    end_time.fill("10:00")
+    lunch.click()
+    page.get_by_role("button", name="Save and continue").click()
+    expect(field).to_have_value("Lunch")
+    expect(page.get_by_role("link", name="Edit Hike")).to_be_visible()
+    field.fill("Draft")
+    gap.click()
+    page.context.set_offline(True)
+    page.get_by_role("button", name="Discard changes").click()
+    expect(page.get_by_role("status")).to_contain_text("draft is still here")
+    expect(field).to_have_value("Draft")
+    page.context.set_offline(False)
+    gap.click()
+    page.get_by_role("button", name="Discard changes").click()
+    expect(start_time).to_have_value("10:00")
+    expect(end_time).to_have_value("11:00")
+    assert page.evaluate("window.header === document.querySelector('header')")
+    field.fill("Coffee")
+    end_time.fill("10:45")
+    page.get_by_role("button", name="Add item").click()
+    expect(timeline).to_have_attribute("aria-pressed", "true")
+    expect(page.get_by_text("15 min open")).to_be_visible()
+    page.get_by_role("link", name="Edit Coffee").click()
+    page.get_by_text("Remove item", exact=True).click()
+    page.get_by_role("button", name="Confirm removal").click()
+    expect(page.get_by_text("Item removed.")).to_be_visible()
+    expect(gap).to_be_visible()
+    expect(field).to_have_value("")
+    assert not page.page_errors()
+
+
+def test_r29_long_trip_navigation(owner_page: Page, client: TestClient) -> None:
+    page = owner_page
+    plan = client.post(
+        "/plans/new",
+        data=form(client.get("/plans/new"))
+        | {"title": "Road trip", "start_date": "2030-04-01", "end_date": "2030-04-30"},
+    ).headers["location"]
+    add = plan + "/items/new"
+    assert (
+        client.post(
+            add,
+            data=form(client.get(add))
+            | {"name": "Flight", "day": "2030-04-30", "start_time": "11:00"},
+        ).status_code
+        == 303
+    )
+    page.set_viewport_size({"width": 320, "height": 740})
+    page.goto(plan)
+    toggle = page.get_by_role("button", name="Timeline")
+    toggle.click()
+    page.evaluate("window.scrollTo(0,document.body.scrollHeight)")
+    picker = page.get_by_label("Jump to day")
+    expect(picker).to_be_in_viewport()
+    page.context.set_offline(True)
+    picker.select_option("2030-04-01")
+    first = page.locator('[data-itinerary-day="2030-04-01"]')
+    expect(first).to_be_in_viewport()
+    picker.select_option("2030-04-30")
+    expect(page.get_by_role("heading", name="Flight")).to_be_in_viewport()
+    expect(toggle).to_have_attribute("aria-pressed", "true")
+    expect(first).to_be_hidden()
+    expect(page.get_by_role("link", name="Add an item", exact=True)).to_have_attribute(
+        "href", add + "?day=2030-04-30"
+    )
+    page.go_back()
+    expect(picker).to_have_value("2030-04-01")
+    page.get_by_role("link", name="All days").click()
+    expect(first).to_be_visible()
+    expect(page.get_by_role("heading", name="Flight")).to_be_visible()
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")

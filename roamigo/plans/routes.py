@@ -30,6 +30,7 @@ from .service import (
 from .views import (
     day_query,
     editor_schedule,
+    gaps_before,
     plan_previews,
     recover_item,
     render_plan,
@@ -232,11 +233,20 @@ def item_form(
         raise HTTPException(404, "This day is no longer in the plan.")
 
     def editor(errors: dict[str, str] | None = None) -> Response:
+        schedule = editor_schedule(db, plan, None, fixed_day)
+        gaps = gaps_before(schedule.values())
+        requested_gap = (
+            request.query_params.get("gap") if fixed_day and request.method == "GET" else None
+        )
+        gap = next((g for g in gaps.values() if g.key == requested_gap), None)
+        defaults = {"day": plan.start_date if plan.start_date == plan.end_date else None}
         return render(
             request,
             "plans/edit_item.html",
+            gaps=gaps,
+            gap_unavailable=bool(requested_gap and not gap),
             fixed_day=fixed_day,
-            schedule=editor_schedule(db, plan, item, fixed_day),
+            schedule=schedule,
             day_query=day_query(request, plan),
             status_code=409 if stale else 422 if errors else 200,
             submission_id=values.get("submission_id") or uuid4(),
@@ -246,7 +256,7 @@ def item_form(
             errors=errors or {},
             values=values
             if request.method == "POST"
-            else item or {"day": plan.start_date if plan.start_date == plan.end_date else None},
+            else item or ({"start_time": gap.start, "end_time": gap.end} if gap else defaults),
         )
 
     if request.method == "GET":
@@ -257,6 +267,8 @@ def item_form(
         return editor(field_errors(exc))
 
     destination = f"/plans/{plan.id}?day={draft.day or 'all'}"
+    if fixed_day and "gap" in request.query_params:
+        destination += "&view=timeline"
     if item is None:
         if values.get("after_save") == "another" and (not draft.day or plan.in_range(draft.day)):
             query = f"&day={draft.day}" if draft.day else ""
@@ -316,6 +328,9 @@ def confirm_delete(
         )
     if item:
         destination = f"/plans/{plan.id}?day={item.day or 'all'}"
+        if values.get("after_remove") == "editor":
+            query = f"&day={item.day}" if item.day else ""
+            destination = f"/plans/{plan.id}/items/new?removed=1{query}"
         db.delete(item)
         plan.touch()
     else:
